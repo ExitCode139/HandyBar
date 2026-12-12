@@ -1,0 +1,19 @@
+import Foundation
+
+/// Failure modes shared by all upscale engines.
+public enum UpscaleError: Error {
+    /// The input (or requested output) format could not be decoded/encoded.
+    case unsupportedFormat(URL)
+}
+
+/// Interface an image upscaler implements; Phase 1's Core ML engine
+/// (e.g. `"coreml-x4plus"`) and the Phase 0 `"mock"` engine share it.
+public protocol UpscaleEngine: Sendable {
+    /// Stable engine identifier used in output naming and settings.
+    var id: String { get }
+
+    /// Upscales `input` by `scale`× and writes the result to `output`.
+    /// - Parameter modelID: Model/variant identifier, kept for provenance.
+    /// - Returns: The `output` URL that was written.
+    func upscale(input: URL, scale: Int, modelID: String, output: URL) async throws -> URL
+}
