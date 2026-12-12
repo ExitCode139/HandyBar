@@ -105,7 +105,7 @@ protocol ToolModule {
 - `TileProcessor`：大图分 tile（512 + 边缘 pad/反射填充，参考公开实践：固定 tile 输入 + overlap 混合；具体参数留给 builder 实测调优）
 - `ModelManager`：内置默认模型 + 按需下载其余模型（从**自有** GitHub Releases 下载，带 SHA-256 校验）；模型清单与许可元数据随包
 - `BatchQueue`：持久化队列（Application Support JSON），重启可恢复；并发度可控；单任务失败不阻塞队列
-- 输出命名：`<原名>_macmatoys_<倍率>x_<模型>.<格式>`（避免与 Upscayl 命名混淆），格式默认 png，可选 jpg/webp
+- 输出命名：`<原名>_mactoys_<倍率>x_<模型>.<格式>`（避免与 Upscayl 命名混淆；前缀为占位，随最终产品名统一），格式默认 png，可选 jpg/webp
 
 **v1 模型集（全部 BSD-3 官方权重，自行转换）**
 
@@ -119,8 +119,28 @@ protocol ToolModule {
 
 1. `scripts/convert_models.py`：torch (MPS) + coremltools，官方 `.pth` → fp16 ML Program（固定 tile 输入）
 2. **Parity oracle**：转换后立即与 PyTorch 参考输出比对 PSNR（阈值见 §6），不达标即构建失败
-3. 转换产物发布到自有 GitHub Releases；仓库内只存脚本、golden 参考输出与哈希清单，不存大文件
+3. 转换产物发布到自有 GitHub Releases（**代理裁决**：v1 直接用 MacToys 仓库的 Releases，模型总量 ~45MB 无需单独建库）；仓库内只存脚本、小型 golden 参考输出与哈希清单，不存大文件
 4. 模型许可元数据文件（BSD-3 出处、SHA-256）随 Releases 发布
+5. **Golden 生产与 CI 边界（代理裁决）**：PyTorch 参考输出由转换脚本在本机（torch MPS）**一次性**生成——合成输入图 + 代表性输出作为小型 golden 提交进仓库，完整尺寸 golden 放 Releases；**CI 不安装/运行 torch**，只做 Core ML 输出 vs 已提交 golden 的 PSNR/SSIM 比对。因此模型转换不在 Phase 0 关键路径上：Phase 0 用 MockUpscaleEngine + 合成 fixture 把骨架与全部非 ML 测试跑绿，Phase 1 转换完成后 parity 测试即刻接管
+
+### 5.5 分阶段实施计划（从易到难，0→1 优先）
+
+| 阶段 | 内容 | 收口标准 |
+|------|------|----------|
+| **Phase 0 · 地基** | 菜单栏壳 + 模块系统 + 设置 + Sparkle 骨架 + CI/测试骨架（MockUpscaleEngine + 合成 fixture） | 骨架可运行；全部非 ML 测试绿；CI 全绿 |
+| **Phase 1 · 锚点** | 模型转换管线 + Core ML 引擎 + tiling + 批量队列（真实放大能力） | parity + golden E2E 绿；性能基线建立 |
+| **Phase 2 · A 级易模块** | awake、ColorPicker、PowerOCR（Vision）、PowerRename、ImageResizer、LightSwitch、Hosts 等，逐个上线 | 每模块独立测试绿 |
+| **Phase 3 · B 级** | ZoomIt、MouseUtils、launcher、Quick Look 扩展、KeyboardManager 等 | 每模块独立测试绿 |
+| **Phase 4 · C 级（有条件）** | 窗口管理类（私有 API 逐个评估，可能放弃部分） | 单独评估报告 |
+
+每阶段以"可运行 + 测试全绿的增量"收口，调试完成再进下一阶段（owner 要求：从易到难，便于 0→1 调试）。
+
+### 5.6 UI 设计标准（Apple HIG）
+
+- **标准依据**：Apple 官方 *Human Interface Guidelines*（macOS 篇）——menu bar app / MenuBarExtra 行为约定、SF Symbols 图标、原生控件（Picker/ProgressView/Form）样式、popover 与窗口层级、键盘快捷键、VoiceOver 可访问性。
+- **交互稿先行**：开发前先出可评审的 UI 交互稿（mockup），owner 确认后再写 UI 代码，减少返工（owner 要求）。交互稿随本设计文档维护。
+- **视觉语言**：跟随系统默认（light/dark mode、系统强调色），不自定义视觉语言；MacToys 图标基于 SF Symbols（如 `wand.and.stars` / `sparkles`），保证与系统一致。
+- **待 owner 确认**：中文单语还是中英双语（String Catalog）——影响是否从第一个 commit 就引入本地化基建（见 §9）。
 
 ## 6. 测试与 CI（一等公民，owner 要求）
 
@@ -162,6 +182,11 @@ protocol ToolModule {
 
 ## 9. Owner 待拍板项
 
-1. 产品命名（商标风险：见反目标；备选思路：描述性名称或原创名）
-2. MIT 许可确认（提案）
-3. v1 模型集确认（§5.3 表格）
+> 以下只有 owner 能拍板；builder 审查确认这些会直接影响实施计划。
+
+1. **产品命名**：是否同意先用 "MacToys" 占位动工（仓库/bundle ID/输出前缀已按此固定），正式对外发布前再定商标安全名。（builder 建议确认占位可行，避免阻塞脚手架）
+2. **MIT 许可**：确认（提案；如无异议即视为接受）。
+3. **v1 模型集**：确认三个官方 BSD 模型（§5.3 表格）——决定转换管线、包体（~42MB）、下载清单与许可审计范围。
+4. **Apple Developer 账号 / Developer ID 证书**：是否已就绪？决定 Phase 0 是否含签名+公证，还是先无签名开发、后补；也决定模型 Releases 库的创建时机。
+5. **输入格式与尺寸上限**：v1 只支持 PNG/JPEG，还是也支持 HEIC/RAW/GIF/TIFF？是否需要最大分辨率/内存上限？（影响 TileProcessor 范围、导入 UX、错误路径与测试 fixture）
+6. **本地化**：中文单语，还是 day 1 就中英双语（String Catalog）？（决定是否从第一个 commit 引入本地化基建）
