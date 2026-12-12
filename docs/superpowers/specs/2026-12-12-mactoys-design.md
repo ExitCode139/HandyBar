@@ -140,7 +140,8 @@ protocol ToolModule {
 - **标准依据**：Apple 官方 *Human Interface Guidelines*（macOS 篇）——menu bar app / MenuBarExtra 行为约定、SF Symbols 图标、原生控件（Picker/ProgressView/Form）样式、popover 与窗口层级、键盘快捷键、VoiceOver 可访问性。
 - **交互稿先行**：开发前先出可评审的 UI 交互稿（mockup），owner 确认后再写 UI 代码，减少返工（owner 要求）。交互稿随本设计文档维护。
 - **视觉语言**：跟随系统默认（light/dark mode、系统强调色），不自定义视觉语言；MacToys 图标基于 SF Symbols（如 `wand.and.stars` / `sparkles`），保证与系统一致。
-- **待 owner 确认**：中文单语还是中英双语（String Catalog）——影响是否从第一个 commit 就引入本地化基建（见 §9）。
+- **本地化**：✅ day 1 中英双语（String Catalog），第一个 commit 引入基建（2026-12-12 owner 拍板，见 §9）。
+- **交互稿状态**：✅ v1 已获 owner 批准（2026-12-12，visual companion 会话 11130-1797075347）；UI 代码按稿实现，后续调整走增量评审。
 
 ## 6. 测试与 CI（一等公民，owner 要求）
 
@@ -180,13 +181,11 @@ protocol ToolModule {
 
 以下不改变"做什么"，实现者可自行定夺：tiling 具体参数（tile 大小/overlap/pad 策略）、PSNR/SSIM 阈值精确值、CI runner label 与缓存策略、Sparkle feed 细节、Settings 窗口信息架构、错误提示文案。
 
-## 9. Owner 待拍板项
+## 9. Owner 决策记录（2026-12-12 拍板）
 
-> 以下只有 owner 能拍板；builder 审查确认这些会直接影响实施计划。
-
-1. **产品命名**：是否同意先用 "MacToys" 占位动工（仓库/bundle ID/输出前缀已按此固定），正式对外发布前再定商标安全名。（builder 建议确认占位可行，避免阻塞脚手架）
-2. **MIT 许可**：确认（提案；如无异议即视为接受）。
-3. **v1 模型集**：确认三个官方 BSD 模型（§5.3 表格）——决定转换管线、包体（~42MB）、下载清单与许可审计范围。
-4. **Apple Developer 账号 / Developer ID 证书**：是否已就绪？决定 Phase 0 是否含签名+公证，还是先无签名开发、后补；也决定模型 Releases 库的创建时机。
-5. **输入格式与尺寸上限**：v1 只支持 PNG/JPEG，还是也支持 HEIC/RAW/GIF/TIFF？是否需要最大分辨率/内存上限？（影响 TileProcessor 范围、导入 UX、错误路径与测试 fixture）
-6. **本地化**：中文单语，还是 day 1 就中英双语（String Catalog）？（决定是否从第一个 commit 引入本地化基建）
+1. **产品命名**：【待定稿】owner 提出候选 "UltraToys"。代理建议：对外名同时避开 "Mac"（Apple 商标指南：不得在品名中使用 Apple 商标暗示背书）与 "Toys"（本产品即 PowerToys 同类，微软持有 "PowerToys" 商标，同品类后缀有联想风险）；候选 "HandyBar"（handy + menu bar，检索未见同名软件冲突）。**内部代号不阻塞动工**：仓库名/bundle ID/输出前缀在代号定稿时一次性替换（成本≈0）；对外发布名留到发布前做商标核查。
+2. **MIT 许可**：✅ 已确认。
+3. **v1 模型集**：✅ 已确认三模型（§5.3 表格）：x4plus fp16 + anime_6B 随包捆绑，x4v3 按需下载；全部 BSD-3 官方权重、自行转换，不用社区微调模型。
+4. **Apple Developer 账号**：✅ 未就绪 → Phase 0 走**无签名本地开发**；Developer ID 签名 + 公证 + Sparkle 作为独立里程碑后补；模型 Releases 仓库可先建（公开下载不依赖签名）。
+5. **输入格式与尺寸上限**：✅ 按提案：PNG/JPEG/HEIC/TIFF/WebP（ImageIO 可解码即可），无硬分辨率上限，>50MP 软警告。
+6. **本地化**：✅ day 1 中英双语（String Catalog），第一个 commit 引入本地化基建。
