@@ -30,6 +30,12 @@ targets:
     platform: macOS
     sources: [Tests/HandyBarKitTests]
     dependencies: [{ target: HandyBarKit }]
+  HandyBarUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources: [UITests/HandyBarUITests]
+    dependencies:
+      - target: HandyBar
 schemes:
   HandyBar:
     build:
@@ -39,6 +45,7 @@ schemes:
       config: Debug
       targets:
         - HandyBarKitTests
+        - HandyBarUITests
   HandyBarKit:
     build:
       targets:

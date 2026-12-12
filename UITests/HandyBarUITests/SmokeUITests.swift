@@ -1,0 +1,113 @@
+import XCTest
+
+/// Phase 0 UI smoke: launch the shell, open the MenuBarExtra panel, and assert
+/// the v1 anchor row plus the planned-module roadmap tags render (approved
+/// mockup, screen 1). Also verifies the footer 「设置…」 row opens Settings.
+///
+/// NOTE (task-6 carry-over #1/#2/#3): this suite could NOT be executed in the
+/// build environment — macOS refused to launch the XCUITest runner
+/// ("Timed out while enabling automation mode" / "test runner hung before
+/// establishing connection"), reproduced with a minimal baseline UI-test
+/// project, i.e. an environment/TCC restriction, not an app defect. Locale
+/// forcing and the status-item lookup below are therefore best-effort and
+/// unverified; assertions accept both `en` and `zh-Hans` forms so the suite is
+/// robust to the host locale either way.
+final class SmokeUITests: XCTestCase {
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    // MARK: - Panel contents
+
+    func test_panel_lists_upscaler_and_planned_modules() throws {
+        let app = launchApp()
+        openPanel(from: app)
+
+        let panel = app.windows.firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "panel window did not open")
+
+        // Pinned v1 anchor row, pinned at the top of the panel.
+        let upscaler = panel.staticTexts["Image Upscaler"]
+        let upscalerZh = panel.staticTexts["图片放大器"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [upscaler, upscalerZh], timeout: 10),
+            "Image Upscaler row missing from panel"
+        )
+
+        // At least one planned row carries a `Phase 2` roadmap tag.
+        let phaseTag = panel.staticTexts["Phase 2"]
+        let phaseTagZh = panel.staticTexts["第 2 阶段"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [phaseTag, phaseTagZh], timeout: 5),
+            "expected at least one planned row tagged Phase 2"
+        )
+    }
+
+    // MARK: - Settings reopen (carry-over #3)
+
+    func test_panel_settings_row_opens_settings_window() throws {
+        let app = launchApp()
+        openPanel(from: app)
+
+        let panel = app.windows.firstMatch
+        let settingsRow = panel.buttons["Settings…"]
+        let settingsRowZh = panel.buttons["设置…"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [settingsRow, settingsRowZh], timeout: 10),
+            "footer Settings… row not found in panel"
+        )
+        // Tapping the row triggers openSettings().
+        if settingsRow.exists {
+            settingsRow.click()
+        } else {
+            settingsRowZh.click()
+        }
+
+        // The Settings window shows content that is absent from the panel.
+        let launchAtLogin = app.staticTexts["Launch at Login"]
+        let launchAtLoginZh = app.staticTexts["登录时启动"]
+        let general = app.staticTexts["General"]
+        let generalZh = app.staticTexts["通用"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [launchAtLogin, launchAtLoginZh, general, generalZh], timeout: 10),
+            "Settings window did not open from the footer row"
+        )
+    }
+
+    // MARK: - Helpers
+
+    /// Launches the app with English forced (carry-over #1 preference). Because
+    /// forcing could not be verified here, assertions elsewhere accept zh too.
+    private func launchApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launch()
+        return app
+    }
+
+    /// Opens the MenuBarExtra panel by clicking its status item.
+    ///
+    /// SwiftUI's `MenuBarExtra` offers no label-closure initializer, so an
+    /// `accessibilityIdentifier` cannot be attached to the status item itself
+    /// (carry-over #2); the item is located by its title label instead. This
+    /// lookup is the flaky part flagged in preflight and remains unverified.
+    private func openPanel(from app: XCUIApplication) {
+        let statusItem = app.menuBars.statusItems
+            .matching(NSPredicate(format: "label == 'HandyBar'"))
+            .firstMatch
+        XCTAssertTrue(statusItem.waitForExistence(timeout: 15), "HandyBar status item not found")
+        statusItem.click()
+    }
+
+    private func waitAnyExistence(of elements: [XCUIElement], timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            for element in elements where element.exists {
+                return true
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        return false
+    }
+}
