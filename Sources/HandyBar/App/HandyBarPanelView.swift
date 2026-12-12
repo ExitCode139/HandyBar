@@ -4,6 +4,8 @@ import HandyBarKit
 /// Main panel: available modules pinned at the top (v1 anchor), then planned
 /// modules grouped by category, grayed out with a trailing `Phase N` tag.
 struct HandyBarPanelView: View {
+    @Environment(\.openSettings) private var openSettings
+
     private let registry = ModuleRegistry(modules: BuiltInModules.all)
 
     var body: some View {
@@ -20,6 +22,16 @@ struct HandyBarPanelView: View {
                     Text(LocalizedStringKey(Self.categoryTitleKey(group.category)))
                 }
             }
+
+            Button {
+                openSettings()
+            } label: {
+                HStack {
+                    Text(LocalizedStringKey("panel.settings"))
+                    Spacer()
+                }
+            }
+            .buttonStyle(.plain)
         }
         .frame(width: 300)
     }
