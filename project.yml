@@ -8,12 +8,18 @@ settings:
     MACOSX_DEPLOYMENT_TARGET: "14.0"
     CODE_SIGNING_ALLOWED: NO
     GENERATE_INFOPLIST_FILE: YES
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    from: "2.6.0"
 targets:
   HandyBar:
     type: application
     platform: macOS
     sources: [Sources/HandyBar]
-    dependencies: [{ target: HandyBarKit }]
+    dependencies:
+      - target: HandyBarKit
+      - package: Sparkle
     settings: { base: { PRODUCT_BUNDLE_ID: com.exitcode139.handybar } }
   HandyBarKit:
     type: framework

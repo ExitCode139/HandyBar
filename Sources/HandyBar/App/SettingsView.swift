@@ -7,6 +7,7 @@ import os
 /// (login item, menu bar icon), Updates (auto-update), About (version + MIT).
 struct SettingsView: View {
     @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var updates: UpdateController
 
     var body: some View {
         Form {
@@ -19,6 +20,11 @@ struct SettingsView: View {
 
             Section {
                 Toggle(LocalizedStringKey("settings.auto-update"), isOn: $settings.autoUpdate)
+                Button {
+                    updates.checkNow()
+                } label: {
+                    Text(LocalizedStringKey("settings.check-for-updates"))
+                }
             } header: {
                 Text(LocalizedStringKey("settings.updates.title"))
             }

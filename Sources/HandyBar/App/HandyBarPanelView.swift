@@ -5,6 +5,7 @@ import HandyBarKit
 /// modules grouped by category, grayed out with a trailing `Phase N` tag.
 struct HandyBarPanelView: View {
     @Environment(\.openSettings) private var openSettings
+    @EnvironmentObject private var updates: UpdateController
 
     private let registry = ModuleRegistry(modules: BuiltInModules.all)
 
@@ -28,6 +29,16 @@ struct HandyBarPanelView: View {
             } label: {
                 HStack {
                     Text(LocalizedStringKey("panel.settings"))
+                    Spacer()
+                }
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                updates.checkNow()
+            } label: {
+                HStack {
+                    Text(LocalizedStringKey("panel.check-for-updates"))
                     Spacer()
                 }
             }
