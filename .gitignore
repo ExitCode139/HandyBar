@@ -1,0 +1,11 @@
+# brainstorm mockups（visual companion 会话产物，不入库）
+.superpowers/
+
+# Xcode / SwiftPM
+build/
+DerivedData/
+*.xcodeproj/xcuserdata/
+.swiftpm/
+
+# macOS
+.DS_Store
