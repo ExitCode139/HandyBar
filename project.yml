@@ -13,6 +13,7 @@ targets:
     type: application
     platform: macOS
     sources: [Sources/HandyBar]
+    dependencies: [{ target: HandyBarKit }]
     settings: { base: { PRODUCT_BUNDLE_ID: com.exitcode139.handybar } }
   HandyBarKit:
     type: framework

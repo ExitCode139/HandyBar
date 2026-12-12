@@ -1,0 +1,71 @@
+import Foundation
+
+/// The module list shipped with the app shell (Phase 0).
+public enum BuiltInModules {
+    /// `image-upscaler` is the v1 anchor (available, phase 1); the rest are phase-2 roadmap.
+    public static let all: [ToolModule] = [
+        ImageUpscalerModule(),
+        AwakeModule(),
+        ColorPickerModule(),
+        PowerRenameModule(),
+        ImageResizerModule(),
+        PowerOCRModule(),
+        LightSwitchModule(),
+    ]
+}
+
+struct ImageUpscalerModule: ToolModule {
+    var id: String { "image-upscaler" }
+    var titleKey: String { "module.image-upscaler.title" }
+    var category: ModuleCategory { .utilities }
+    var roadmapPhase: Int { 1 }
+    var availability: ModuleAvailability { .available }
+}
+
+struct AwakeModule: ToolModule {
+    var id: String { "awake" }
+    var titleKey: String { "module.awake.title" }
+    var category: ModuleCategory { .productivity }
+    var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .planned }
+}
+
+struct ColorPickerModule: ToolModule {
+    var id: String { "color-picker" }
+    var titleKey: String { "module.color-picker.title" }
+    var category: ModuleCategory { .productivity }
+    var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .planned }
+}
+
+struct PowerRenameModule: ToolModule {
+    var id: String { "power-rename" }
+    var titleKey: String { "module.power-rename.title" }
+    var category: ModuleCategory { .productivity }
+    var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .planned }
+}
+
+struct ImageResizerModule: ToolModule {
+    var id: String { "image-resizer" }
+    var titleKey: String { "module.image-resizer.title" }
+    var category: ModuleCategory { .productivity }
+    var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .planned }
+}
+
+struct PowerOCRModule: ToolModule {
+    var id: String { "power-ocr" }
+    var titleKey: String { "module.power-ocr.title" }
+    var category: ModuleCategory { .utilities }
+    var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .planned }
+}
+
+struct LightSwitchModule: ToolModule {
+    var id: String { "light-switch" }
+    var titleKey: String { "module.light-switch.title" }
+    var category: ModuleCategory { .utilities }
+    var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .planned }
+}
