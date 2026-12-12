@@ -76,9 +76,22 @@ class CheckLocalizationTests(unittest.TestCase):
 
     def test_malformed_json_exits_nonzero_with_clean_message(self):
         rc, out, err = run_check_on_text('{"strings": {, broken')
-        self.assertNotEqual(rc, 0)
+        self.assertEqual(rc, 2)
         self.assertNotIn("Traceback", err)
         self.assertIn("not valid JSON", err)
+
+    def test_non_utf8_catalog_exits_two_with_clean_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "Localizable.xcstrings"
+            path.write_bytes(b'{"strings": {"app.name": "\xff\xfe broken')
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT), str(path)],
+                capture_output=True,
+                text=True,
+            )
+        self.assertEqual(proc.returncode, 2)
+        self.assertNotIn("Traceback", proc.stderr)
+        self.assertIn("not valid UTF-8", proc.stderr)
 
     def test_missing_file_exits_nonzero_with_clean_message(self):
         proc = subprocess.run(
@@ -86,13 +99,13 @@ class CheckLocalizationTests(unittest.TestCase):
             capture_output=True,
             text=True,
         )
-        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(proc.returncode, 2)
         self.assertNotIn("Traceback", proc.stderr)
         self.assertIn("not found", proc.stderr)
 
     def test_wrong_argument_count_is_usage_error(self):
         proc = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True)
-        self.assertNotEqual(proc.returncode, 0)
+        self.assertEqual(proc.returncode, 2)
         self.assertIn("usage:", proc.stderr)
 
 

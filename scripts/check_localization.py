@@ -26,6 +26,9 @@ def check(path):
     except json.JSONDecodeError as e:
         print("error: {} is not valid JSON: {}".format(path, e), file=sys.stderr)
         return 2
+    except UnicodeDecodeError as e:
+        print("error: {} is not valid UTF-8: {}".format(path, e), file=sys.stderr)
+        return 2
     except OSError as e:
         print("error: cannot read {}: {}".format(path, e), file=sys.stderr)
         return 2

@@ -8,7 +8,11 @@ DerivedData/
 .swiftpm/
 
 # macOS
-.DS_Store.worktrees/
+.DS_Store
+.worktrees/
+
+# Python
+__pycache__/
 
 # xcodegen-generated project; project.yml is the single source of truth
 HandyBar.xcodeproj/
