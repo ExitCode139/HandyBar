@@ -9,4 +9,5 @@ jobs:
       - run: xcodegen generate
       - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar build CODE_SIGNING_ALLOWED=NO
       - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO
+      - run: python3 -m unittest discover -s Tests/Scripts
       - run: python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings
