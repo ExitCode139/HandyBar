@@ -1,7 +1,7 @@
-# MacToys 设计文档
+# HandyBar 设计文档
 
 > 日期：2026-12-12 · 状态：待 builder 审查 + owner 批准
-> 前置研究：`默认项目/docs/MacToys-可行性评估.md`（含 PowerToys 32 模块分级、许可核实记录）
+> 前置研究：`默认项目/docs/HandyBar-可行性评估.md`（含 PowerToys 32 模块分级、许可核实记录）
 
 ## 1. 意图与背景（Why）
 
@@ -32,14 +32,14 @@
 **反目标（做了就算失败）**
 - 任何形态地捆绑/链接/复制 upscayl 或 upscayl-ncnn 的代码、二进制、模型文件
 - 复制 Upscayl 的 UI 代码（UX 可以重新实现，代码必须原创）
-- 产品名/宣传暗示与 Microsoft 或 Apple 的关联（"PowerToys" 是微软商标；"Mac" 前缀受 Apple 商标指南约束——**产品最终命名 owner 尚未拍板，工程暂用 MacToys 占位**）
+- 产品名/宣传暗示与 Microsoft 或 Apple 的关联（"PowerToys" 是微软商标；"Mac" 前缀受 Apple 商标指南约束——**产品最终命名 owner 尚未拍板，工程暂用 HandyBar 占位**）
 - 依赖私有 API 的核心功能
 
 ## 3. 约束
 
 - macOS 14 (Sonoma)+，Apple Silicon（M1–M5），Swift 6
 - 分发：Developer ID + notarization + Sparkle 自动更新；公开 GitHub 仓库
-- **MacToys 自身许可：MIT**（提案，owner 未明确反对；引擎零 AGPL 接触后/MIT 是合法且社区友好的选择）
+- **HandyBar 自身许可：MIT**（提案，owner 未明确反对；引擎零 AGPL 接触后/MIT 是合法且社区友好的选择）
 - Core ML 推理：fp16 ML Program，固定 tile 输入；计算单元 `.cpuAndNeuralEngine`，不可用时自动回退 `.cpuAndGPU`/`.cpuOnly`（CI 环境无 ANE 时也能跑）
 - 模型来源：仅 xinntao/Real-ESRGAN 官方发布权重（BSD-3），由本仓库转换脚本自行转换 Core ML；**不使用 upscayl-ncnn 的任何发布产物**
 
@@ -63,10 +63,10 @@ UI 形态已定：**菜单栏常驻**（owner 指定）。备选的主窗口/Doc
 - 设置/关于用独立 Settings 窗口
 - LaunchAgent 或 login item 自启（设置项，默认关）
 - SPM 多 package 结构，为模块化做准备：
-  - `MacToysCore`：模块协议、设置存储、队列、通用 UI 组件（无第三方依赖）
+  - `HandyBarCore`：模块协议、设置存储、队列、通用 UI 组件（无第三方依赖）
   - `UpscalerKit`：Core ML 引擎、tiling、模型管理（可独立测试的 library）
-  - `MacToysApp`：菜单栏壳 + 各模块视图（薄）
-  - `MacToysTests` / `UpscalerKitTests` / 集成测试 target
+  - `HandyBarApp`：菜单栏壳 + 各模块视图（薄）
+  - `HandyBarTests` / `UpscalerKitTests` / 集成测试 target
 
 ### 5.2 模块系统（PowerToys 式，增量扩展）
 
@@ -82,7 +82,7 @@ protocol ToolModule {
 
 - v1 只装 `UpscalerModule` + 骨架（设置、关于、更新）
 - 后续 A 级模块（PowerRename、ImageResizer、awake、ColorPicker、PowerOCR…）按可行性评估报告 §3.2 的顺序逐个加入
-- 模块间不互相依赖，统一经 `MacToysCore`
+- 模块间不互相依赖，统一经 `HandyBarCore`
 
 ### 5.3 Upscaler 模块
 
@@ -96,7 +96,7 @@ protocol ToolModule {
 │  ─ 队列 ─                               │
 │  photo.png  4x  ██████░░ 62%  [取消]    │
 │  scan.jpg   2x  排队中                  │
-│  输出: ~/Pictures/MacToys-Upscaled  ⚙   │
+│  输出: ~/Pictures/HandyBar-Upscaled  ⚙   │
 └─────────────────────────────────────────┘
 ```
 
@@ -105,7 +105,7 @@ protocol ToolModule {
 - `TileProcessor`：大图分 tile（512 + 边缘 pad/反射填充，参考公开实践：固定 tile 输入 + overlap 混合；具体参数留给 builder 实测调优）
 - `ModelManager`：内置默认模型 + 按需下载其余模型（从**自有** GitHub Releases 下载，带 SHA-256 校验）；模型清单与许可元数据随包
 - `BatchQueue`：持久化队列（Application Support JSON），重启可恢复；并发度可控；单任务失败不阻塞队列
-- 输出命名：`<原名>_mactoys_<倍率>x_<模型>.<格式>`（避免与 Upscayl 命名混淆；前缀为占位，随最终产品名统一），格式默认 png，可选 jpg/webp
+- 输出命名：`<原名>_handybar_<倍率>x_<模型>.<格式>`（避免与 Upscayl 命名混淆；前缀为占位，随最终产品名统一），格式默认 png，可选 jpg/webp
 
 **v1 模型集（全部 BSD-3 官方权重，自行转换）**
 
@@ -119,7 +119,7 @@ protocol ToolModule {
 
 1. `scripts/convert_models.py`：torch (MPS) + coremltools，官方 `.pth` → fp16 ML Program（固定 tile 输入）
 2. **Parity oracle**：转换后立即与 PyTorch 参考输出比对 PSNR（阈值见 §6），不达标即构建失败
-3. 转换产物发布到自有 GitHub Releases（**代理裁决**：v1 直接用 MacToys 仓库的 Releases，模型总量 ~45MB 无需单独建库）；仓库内只存脚本、小型 golden 参考输出与哈希清单，不存大文件
+3. 转换产物发布到自有 GitHub Releases（**代理裁决**：v1 直接用 HandyBar 仓库的 Releases，模型总量 ~45MB 无需单独建库）；仓库内只存脚本、小型 golden 参考输出与哈希清单，不存大文件
 4. 模型许可元数据文件（BSD-3 出处、SHA-256）随 Releases 发布
 5. **Golden 生产与 CI 边界（代理裁决）**：PyTorch 参考输出由转换脚本在本机（torch MPS）**一次性**生成——合成输入图 + 代表性输出作为小型 golden 提交进仓库，完整尺寸 golden 放 Releases；**CI 不安装/运行 torch**，只做 Core ML 输出 vs 已提交 golden 的 PSNR/SSIM 比对。因此模型转换不在 Phase 0 关键路径上：Phase 0 用 MockUpscaleEngine + 合成 fixture 把骨架与全部非 ML 测试跑绿，Phase 1 转换完成后 parity 测试即刻接管
 
@@ -139,7 +139,7 @@ protocol ToolModule {
 
 - **标准依据**：Apple 官方 *Human Interface Guidelines*（macOS 篇）——menu bar app / MenuBarExtra 行为约定、SF Symbols 图标、原生控件（Picker/ProgressView/Form）样式、popover 与窗口层级、键盘快捷键、VoiceOver 可访问性。
 - **交互稿先行**：开发前先出可评审的 UI 交互稿（mockup），owner 确认后再写 UI 代码，减少返工（owner 要求）。交互稿随本设计文档维护。
-- **视觉语言**：跟随系统默认（light/dark mode、系统强调色），不自定义视觉语言；MacToys 图标基于 SF Symbols（如 `wand.and.stars` / `sparkles`），保证与系统一致。
+- **视觉语言**：跟随系统默认（light/dark mode、系统强调色），不自定义视觉语言；HandyBar 图标基于 SF Symbols（如 `wand.and.stars` / `sparkles`），保证与系统一致。
 - **本地化**：✅ day 1 中英双语（String Catalog），第一个 commit 引入基建（2026-12-12 owner 拍板，见 §9）。
 - **交互稿状态**：✅ v1 已获 owner 批准（2026-12-12，visual companion 会话 11130-1797075347）；UI 代码按稿实现，后续调整走增量评审。
 
@@ -183,7 +183,7 @@ protocol ToolModule {
 
 ## 9. Owner 决策记录（2026-12-12 拍板）
 
-1. **产品命名**：【待定稿】owner 提出候选 "UltraToys"。代理建议：对外名同时避开 "Mac"（Apple 商标指南：不得在品名中使用 Apple 商标暗示背书）与 "Toys"（本产品即 PowerToys 同类，微软持有 "PowerToys" 商标，同品类后缀有联想风险）；候选 "HandyBar"（handy + menu bar，检索未见同名软件冲突）。**内部代号不阻塞动工**：仓库名/bundle ID/输出前缀在代号定稿时一次性替换（成本≈0）；对外发布名留到发布前做商标核查。
+1. **产品命名**：✅ 内部代号定稿 **HandyBar**（2026-12-12 owner 拍板）。一次性替换已完成：本地目录/仓库名、设计文档文件名、输出前缀（`_handybar_`）；bundle ID 定为 `com.exitcode139.handybar`。**对外发布名留到发布前做商标核查**（避开 Apple「Mac」前缀与 Microsoft「PowerToys」同类联想），不阻塞开发。
 2. **MIT 许可**：✅ 已确认。
 3. **v1 模型集**：✅ 已确认三模型（§5.3 表格）：x4plus fp16 + anime_6B 随包捆绑，x4v3 按需下载；全部 BSD-3 官方权重、自行转换，不用社区微调模型。
 4. **Apple Developer 账号**：✅ 未就绪 → Phase 0 走**无签名本地开发**；Developer ID 签名 + 公证 + Sparkle 作为独立里程碑后补；模型 Releases 仓库可先建（公开下载不依赖签名）。
