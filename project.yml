@@ -1,0 +1,38 @@
+name: HandyBar
+options:
+  bundleIdPrefix: com.exitcode139
+  deploymentTarget: { macOS: "14.0" }
+settings:
+  base:
+    ARCHS: arm64
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGNING_ALLOWED: NO
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  HandyBar:
+    type: application
+    platform: macOS
+    sources: [Sources/HandyBar]
+    settings: { base: { PRODUCT_BUNDLE_ID: com.exitcode139.handybar } }
+  HandyBarKit:
+    type: framework
+    platform: macOS
+    sources: [Sources/HandyBarKit]
+  HandyBarKitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/HandyBarKitTests]
+    dependencies: [{ target: HandyBarKit }]
+schemes:
+  HandyBar:
+    build:
+      targets:
+        HandyBar: all
+    test:
+      config: Debug
+      targets:
+        - HandyBarKitTests
+  HandyBarKit:
+    build:
+      targets:
+        HandyBarKit: all
