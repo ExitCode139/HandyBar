@@ -1,7 +1,7 @@
 # HandyBar Phase 1 · 图片放大器（Upscaler）设计文档
 
 - **日期**：2026-12-13
-- **状态**：待 owner 批准（builder check 已完成；开放问题均已于 2026-12-13 由 owner 拍板）
+- **状态**：✅ 已批准（owner 2026-12-13；builder check 完成，开放问题均由 owner 拍板）
 - **上游文档**：`docs/superpowers/specs/2026-12-12-handybar-design.md`（下称「主规格」，§5.3/5.4/5.5/6/9 为本文档的依据，本文档不重复其已决事项，只补充 Phase 1 落地细节）
 
 ## 1. 意图与背景（Why）
