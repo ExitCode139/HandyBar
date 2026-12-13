@@ -1,14 +1,119 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "23 5 * * *" # nightly perf benchmark (trend data only, warn-only)
+  workflow_dispatch:
+
+env:
+  MODEL_TAG: models-v1
+  MODEL_MANIFEST: Sources/HandyBar/Resources/ModelManifest.json
+  MODEL_DEST: Sources/HandyBar/Resources/Models
+
 jobs:
   build-test:
-    runs-on: macos-14   # arm64
+    # The scheduled event runs only the perf job; this stays the blocking gate
+    # for pushes, PRs, and manual dispatches.
+    if: github.event_name != 'schedule'
+    runs-on: macos-15 # arm64 (macos-14 retired 2026-11-02; pinned label — macos-latest floats)
     steps:
       - uses: actions/checkout@v4
+      # fetch_models.py skip-state (verified release zips), keyed by the model
+      # manifest hash. The cache never decides integrity: every run re-verifies
+      # each zip's SHA-256 against the manifest before trusting it.
+      - uses: actions/cache@v4
+        with:
+          path: .model-state
+          key: models-${{ runner.os }}-${{ hashFiles('Sources/HandyBar/Resources/ModelManifest.json', 'scripts/fetch_models.py') }}
+      - name: Fetch bundled models (models-v1 release zips + SHA-256 verification)
+        run: python3 scripts/fetch_models.py --manifest "$MODEL_MANIFEST" --dest "$MODEL_DEST" --tag "$MODEL_TAG"
+      - name: Assert bundled models present (engine tests must not skip)
+        run: |
+          test -d "$MODEL_DEST/RealESRGAN_x4plus.mlmodelc"
+          test -d "$MODEL_DEST/RealESRGAN_x4plus_anime_6B.mlmodelc"
       - run: brew install xcodegen
       - run: xcodegen generate
       - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar build CODE_SIGNING_ALLOWED=NO
-      - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO
+      # CoreMLPerfTests gate against the owner-machine baseline
+      # (Fixtures/perf-baseline.json); runner hardware differs, so they are
+      # excluded from this blocking suite and run only in the warn-only
+      # nightly-perf job below.
+      - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests -skip-testing:HandyBarKitTests/CoreMLPerfTests CODE_SIGNING_ALLOWED=NO
       - run: python3 -m unittest discover -s Tests/Scripts
       - run: python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings
       - run: python3 scripts/make-fixtures.py "$RUNNER_TEMP/fixtures" && cmp Fixtures/gradient_64.png "$RUNNER_TEMP/fixtures/gradient_64.png"
+
+  parity-e2e:
+    if: github.event_name != 'schedule'
+    runs-on: macos-15 # arm64 (macos-14 retired 2026-11-02; pinned label — macos-latest floats)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .model-state
+          key: models-${{ runner.os }}-${{ hashFiles('Sources/HandyBar/Resources/ModelManifest.json', 'scripts/fetch_models.py') }}
+      - name: Fetch bundled models (models-v1 release zips + SHA-256 verification)
+        run: python3 scripts/fetch_models.py --manifest "$MODEL_MANIFEST" --dest "$MODEL_DEST" --tag "$MODEL_TAG"
+      - name: Assert bundled models present (parity/E2E must not skip)
+        run: |
+          test -d "$MODEL_DEST/RealESRGAN_x4plus.mlmodelc"
+          test -d "$MODEL_DEST/RealESRGAN_x4plus_anime_6B.mlmodelc"
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      # Models are fetched → the XCTSkip-absent-model paths do NOT trigger;
+      # these are real Core ML runs judged against the committed goldens
+      # (fp32 PSNR ≥ 45 dB per Ruling F, encoded in the tests).
+      - name: Golden parity + end-to-end pipeline
+        run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests/CoreMLEngineParityTests -only-testing:HandyBarKitTests/GoldenE2ETests CODE_SIGNING_ALLOWED=NO
+
+  nightly-perf:
+    # Perf is warn-only by design (plan Task 10 Step 3): the baseline gate is
+    # an owner-machine gate (CI runner hardware ≠ owner machine), so failures
+    # here become ::warning:: annotations + a step summary, never a red CI.
+    name: nightly-perf (warn-only)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15 # arm64 (macos-14 retired 2026-11-02; pinned label — macos-latest floats)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .model-state
+          key: models-${{ runner.os }}-${{ hashFiles('Sources/HandyBar/Resources/ModelManifest.json', 'scripts/fetch_models.py') }}
+      - name: Fetch bundled models (models-v1 release zips + SHA-256 verification)
+        run: python3 scripts/fetch_models.py --manifest "$MODEL_MANIFEST" --dest "$MODEL_DEST" --tag "$MODEL_TAG"
+      - name: Assert bundled model present (perf tests must not skip)
+        run: test -d "$MODEL_DEST/RealESRGAN_x4plus.mlmodelc"
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: CoreML perf (512 fixture gate + 2048 full-size trend) — warn-only
+        id: perf
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          # Create the large-image flag so the minutes-long 2048 trend test
+          # runs (nightly-only by design; ordinary suites skip it). This is a
+          # FILE flag, not an env var: `xcodebuild test` scrubs the shell
+          # environment, so an exported HANDBAR_PERF_LARGE would be dropped.
+          # The 512 gated tests run against the committed owner-machine
+          # baseline; on this runner they may exceed it, and that failure is
+          # downgraded to a ::warning:: below (the gate is owner-machine only).
+          touch Fixtures/perf-large.flag
+          xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test \
+            -only-testing:HandyBarKitTests/CoreMLPerfTests \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/perf.log"
+      - name: Surface perf results (trend summary + warnings)
+        if: always()
+        run: |
+          if grep -E '^\[perf' "$RUNNER_TEMP/perf.log" > "$RUNNER_TEMP/perf-lines.txt"; then
+            {
+              echo "## CoreML perf — trend data (baseline gate is owner-machine only)"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/perf-lines.txt"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "${{ steps.perf.outcome }}" != "success" ]; then
+            echo "::warning::CoreML perf tests failed the owner-machine baseline gate (or errored). CI runner hardware differs from the baseline machine, so this is informational — reproduce on the owner machine with: xcodebuild test -project HandyBar.xcodeproj -scheme HandyBar -only-testing:HandyBarKitTests/CoreMLPerfTests CODE_SIGNING_ALLOWED=NO"
+          fi

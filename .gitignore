@@ -26,3 +26,8 @@ Sources/HandyBar/Resources/Models/
 
 # xcodegen-generated project; project.yml is the single source of truth
 HandyBar.xcodeproj/
+
+# Perf-test run-mode flags (transient operator/CI-nightly switches; see
+# Tests/HandyBarKitTests/CoreMLPerfTests.swift). Never committed.
+Fixtures/perf-record.flag
+Fixtures/perf-large.flag
