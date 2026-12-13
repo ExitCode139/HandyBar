@@ -20,7 +20,13 @@ targets:
     dependencies:
       - target: HandyBarKit
       - package: Sparkle
-    settings: { base: { PRODUCT_BUNDLE_ID: com.exitcode139.handybar } }
+    settings:
+      base:
+        PRODUCT_BUNDLE_ID: com.exitcode139.handybar
+        # Menu-bar-only agent app: no Dock icon (owner decision 2026-12-13).
+        # The panel carries a Quit button since there is no Dock-icon
+        # right-click → Quit for an LSUIElement app.
+        INFOPLIST_KEY_LSUIElement: YES
   HandyBarKit:
     type: framework
     platform: macOS

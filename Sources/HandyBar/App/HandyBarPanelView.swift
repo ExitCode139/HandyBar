@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import HandyBarKit
 
 /// Main panel: available modules pinned at the top (v1 anchor), then planned
@@ -43,8 +44,26 @@ struct HandyBarPanelView: View {
                 }
             }
             .buttonStyle(.plain)
+
+            // Quit: the app is LSUIElement (no Dock icon, owner decision
+            // 2026-12-13), so this is the only in-app way to terminate.
+            Button {
+                NSApp.terminate(nil)
+            } label: {
+                HStack {
+                    Text(LocalizedStringKey("panel.quit"))
+                    Spacer()
+                }
+            }
+            .buttonStyle(.plain)
         }
-        .frame(width: 300)
+        // Explicit height: `MenuBarExtra(.window)` sizes the panel to the
+        // content's ideal size, but a `List` reports an unstable (lazy) height
+        // on its first layout pass — so the panel opened clipped on the very
+        // first click and only sized correctly once the layout was cached.
+        // A deterministic height makes the first display correct. (~12 rows:
+        // 7 modules + 2 section headers + 3 buttons ≈ 340pt; 360 leaves headroom.)
+        .frame(width: 300, height: 360)
     }
 
     /// Available modules hoisted to the top of the panel (v1 anchor: image-upscaler).

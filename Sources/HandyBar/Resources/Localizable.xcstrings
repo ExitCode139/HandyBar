@@ -222,6 +222,23 @@
         }
       }
     },
+    "panel.quit" : {
+      "comment" : "Quit menu-bar item button; the app is LSUIElement with no Dock icon, so this is the only in-app way to terminate.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quit HandyBar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出 HandyBar"
+          }
+        }
+      }
+    },
     "panel.settings" : {
       "extractionState" : "stale",
       "localizations" : {
