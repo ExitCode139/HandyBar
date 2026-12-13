@@ -50,3 +50,13 @@ public struct MockUpscaleEngine: UpscaleEngine {
         return output
     }
 }
+
+extension MockUpscaleEngine: ProgressReportingUpscaleEngine {
+    /// The mock does real work in one shot, so it reports completion only.
+    public func upscale(input: URL, scale: Int, modelID: String, output: URL,
+                        progress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        let url = try await upscale(input: input, scale: scale, modelID: modelID, output: output)
+        progress(1.0)
+        return url
+    }
+}

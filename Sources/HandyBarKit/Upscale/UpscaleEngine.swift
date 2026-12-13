@@ -23,3 +23,11 @@ public protocol UpscaleEngine: Sendable {
     /// - Returns: The `output` URL that was written.
     func upscale(input: URL, scale: Int, modelID: String, output: URL) async throws -> URL
 }
+
+/// An `UpscaleEngine` that can additionally report progress as a 0...1
+/// fraction while running. The batch queue consumes this; plain engines keep
+/// the original method only.
+public protocol ProgressReportingUpscaleEngine: UpscaleEngine {
+    func upscale(input: URL, scale: Int, modelID: String, output: URL,
+                 progress: @escaping @Sendable (Double) -> Void) async throws -> URL
+}

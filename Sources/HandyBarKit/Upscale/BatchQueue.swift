@@ -1,0 +1,261 @@
+import Combine
+import Foundation
+
+/// Lifecycle state of a queued upscale job.
+public enum QueueItemState: String, Codable, Sendable {
+    case queued
+    case running
+    case completed
+    case failed
+    case cancelled
+    /// Was `running` when the queue reloaded from disk (e.g. after a quit).
+    /// Never auto-runs — only `retry(id:)` moves it back to `queued`.
+    case interrupted
+}
+
+/// One unit of batch work, persisted with the queue.
+public struct QueueItem: Codable, Sendable, Equatable, Identifiable {
+    public let id: UUID
+    public let inputURL: URL
+    public let scale: Int
+    public let modelID: String
+    /// Resolved at enqueue time (collision-aware per spec §5.3).
+    public let outputURL: URL
+    public let outputFormat: String
+    public var state: QueueItemState
+    public var progress: Double
+    public var errorMessage: String?
+    public var softWarning: Bool
+}
+
+/// Runs a batch of upscale jobs through a `ProgressReportingUpscaleEngine`:
+/// at most `maxConcurrent` jobs at a time, per-item failure isolation,
+/// cooperative cancellation, and JSON persistence of every state change.
+///
+/// Main-actor isolated: all mutations happen on the main thread, so SwiftUI
+/// can observe `items` directly. Engine work itself runs off-main inside the
+/// engine's async method.
+@MainActor
+public final class BatchQueue: ObservableObject {
+    @Published public private(set) var items: [QueueItem] = []
+
+    private let engineFactory: (String) throws -> ProgressReportingUpscaleEngine
+    private let storeURL: URL
+    private let maxConcurrent: Int
+    private let fileManager: FileManager
+    private let pixelSizeProvider: (URL) -> (width: Int, height: Int)?
+    private var tasks: [UUID: Task<Void, Never>] = [:]
+
+    /// - Parameter engineFactory: Builds the engine for a model ID; a throwing
+    ///   factory fails just that item, not the queue.
+    /// - Parameter storeURL: JSON queue state is written here atomically on
+    ///   every state change. Missing/corrupt content at init yields an empty
+    ///   queue (never a crash, never a retry loop).
+    /// - Parameter pixelSizeProvider: Seam for the >50MP soft warning; defaults
+    ///   to header-only probing via `UpscaleLimits.pixelSize(of:)`.
+    public init(engineFactory: @escaping (String) throws -> ProgressReportingUpscaleEngine,
+                storeURL: URL,
+                maxConcurrent: Int = 1,
+                fileManager: FileManager = .default,
+                pixelSizeProvider: ((URL) -> (width: Int, height: Int)?)? = nil) {
+        self.engineFactory = engineFactory
+        self.storeURL = storeURL
+        self.maxConcurrent = max(1, maxConcurrent)
+        self.fileManager = fileManager
+        self.pixelSizeProvider = pixelSizeProvider ?? UpscaleLimits.pixelSize
+        self.items = Self.load(from: storeURL, fileManager: fileManager)
+    }
+
+    // MARK: - Public API
+
+    /// Adds a job. The output path is resolved now: next to the input via
+    /// `OutputNaming`, or — when `outputDirectory` is given — the same
+    /// filename written into that directory (collision suffix still applies).
+    /// Throws `.unsupportedFormat(input)` when the input file is gone.
+    public func enqueue(input: URL, scale: Int, modelID: String,
+                        outputFormat: String = "png", outputDirectory: URL? = nil) throws -> QueueItem {
+        guard fileManager.fileExists(atPath: input.path) else {
+            throw UpscaleError.unsupportedFormat(input)
+        }
+        let output = resolveOutput(input: input, scale: scale, modelID: modelID,
+                                   format: outputFormat, directory: outputDirectory)
+        var softWarning = false
+        if let size = pixelSizeProvider(input) {
+            softWarning = UpscaleLimits.exceedsSoftWarning(width: size.width, height: size.height)
+        }
+        let item = QueueItem(id: UUID(), inputURL: input, scale: scale, modelID: modelID,
+                             outputURL: output, outputFormat: outputFormat,
+                             state: .queued, progress: 0, errorMessage: nil, softWarning: softWarning)
+        items.append(item)
+        persist()
+        return item
+    }
+
+    /// Promotes queued items to running while concurrency slots are free.
+    /// `interrupted` items never auto-run; only `retry(id:)` requeues them.
+    public func start() {
+        promoteQueued()
+    }
+
+    /// Cancels a queued item outright, or a running item cooperatively: the
+    /// engine observes the cancellation, the item ends up `cancelled`, any
+    /// partial output is deleted, and the freed slot lets the queue continue.
+    public func cancel(id: UUID) {
+        guard let item = items.first(where: { $0.id == id }) else { return }
+        switch item.state {
+        case .queued:
+            mutate(id) { $0.state = .cancelled }
+        case .running:
+            tasks[id]?.cancel()
+        case .completed, .failed, .cancelled, .interrupted:
+            break
+        }
+    }
+
+    /// Moves a `failed` or `interrupted` item back to `queued` and resumes
+    /// processing. No-op for any other state.
+    public func retry(id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        guard items[index].state == .failed || items[index].state == .interrupted else { return }
+        items[index].state = .queued
+        items[index].progress = 0
+        items[index].errorMessage = nil
+        persist()
+        promoteQueued()
+    }
+
+    /// Drops `completed` items; failed/cancelled/interrupted items stay.
+    public func clearCompleted() {
+        items.removeAll(where: { $0.state == .completed })
+        persist()
+    }
+
+    // MARK: - State machine
+
+    private func promoteQueued() {
+        while runningCount < maxConcurrent {
+            guard let next = items.first(where: { $0.state == .queued }) else { return }
+            launch(next)
+        }
+    }
+
+    private var runningCount: Int {
+        items.filter { $0.state == .running }.count
+    }
+
+    private func launch(_ item: QueueItem) {
+        mutate(item.id) { $0.state = .running }
+
+        // Fail fast when the output directory vanished or isn't writable
+        // (owner ruling: surfaces as `.writeFailed` on the item; queue continues).
+        let outputDirectory = item.outputURL.deletingLastPathComponent()
+        guard fileManager.fileExists(atPath: outputDirectory.path),
+              fileManager.isWritableFile(atPath: outputDirectory.path) else {
+            mutate(item.id) {
+                $0.state = .failed
+                $0.errorMessage = String(describing: UpscaleError.writeFailed(item.outputURL))
+            }
+            return
+        }
+
+        let engine: ProgressReportingUpscaleEngine
+        do {
+            engine = try engineFactory(item.modelID)
+        } catch {
+            mutate(item.id) {
+                $0.state = .failed
+                $0.errorMessage = "engine unavailable: \(error)"
+            }
+            return
+        }
+
+        let id = item.id
+        let outputURL = item.outputURL
+        tasks[id] = Task {
+            do {
+                let written = try await engine.upscale(input: item.inputURL, scale: item.scale,
+                                                       modelID: item.modelID, output: item.outputURL,
+                                                       progress: { [weak self] value in
+                    Task { @MainActor [weak self] in
+                        self?.applyProgress(id: id, value: value)
+                    }
+                })
+                _ = written
+                try Task.checkCancellation() // cancellation wins even if the engine finished
+                mutate(id) {
+                    $0.state = .completed
+                    $0.progress = 1
+                    $0.errorMessage = nil
+                }
+            } catch is CancellationError {
+                // A cancelled item leaves no partial output behind and never
+                // blocks the queue.
+                try? fileManager.removeItem(at: outputURL)
+                mutate(id) {
+                    $0.state = .cancelled
+                    $0.errorMessage = nil
+                }
+            } catch {
+                mutate(id) {
+                    $0.state = .failed
+                    $0.errorMessage = String(describing: error)
+                }
+            }
+            tasks[id] = nil
+            promoteQueued()
+        }
+    }
+
+    /// Progress ticks update memory only; they deliberately don't hit disk.
+    /// Late ticks for non-running items (e.g. after cancellation) are dropped.
+    private func applyProgress(id: UUID, value: Double) {
+        guard let index = items.firstIndex(where: { $0.id == id }), items[index].state == .running else { return }
+        items[index].progress = min(max(value, 0), 1)
+    }
+
+    private func mutate(_ id: UUID, _ body: (inout QueueItem) -> Void) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        body(&items[index])
+        persist()
+    }
+
+    // MARK: - Output naming
+
+    private func resolveOutput(input: URL, scale: Int, modelID: String, format: String, directory: URL?) -> URL {
+        guard let directory else {
+            return OutputNaming.outputURL(for: input, scale: scale, modelID: modelID, targetFormat: format)
+        }
+        let stem = "\(input.deletingPathExtension().lastPathComponent)_handybar_\(scale)x_\(modelID)"
+        var candidate = directory.appendingPathComponent("\(stem).\(format)")
+        var suffix = 1
+        while fileManager.fileExists(atPath: candidate.path) {
+            candidate = directory.appendingPathComponent("\(stem)-\(suffix).\(format)")
+            suffix += 1
+        }
+        return candidate
+    }
+
+    // MARK: - Persistence
+
+    /// Writes the queue to `storeURL` atomically. Write failures (unwritable
+    /// store, full disk) are ignored: the in-memory queue keeps working.
+    private func persist() {
+        guard let data = try? JSONEncoder().encode(items) else { return }
+        try? fileManager.createDirectory(at: storeURL.deletingLastPathComponent(),
+                                         withIntermediateDirectories: true)
+        try? data.write(to: storeURL, options: .atomic)
+    }
+
+    /// Loads persisted items; missing or corrupt JSON yields a clean empty
+    /// queue. Items left `running` by a previous session become `interrupted`.
+    private static func load(from url: URL, fileManager: FileManager) -> [QueueItem] {
+        guard let data = try? Data(contentsOf: url),
+              var decoded = try? JSONDecoder().decode([QueueItem].self, from: data) else {
+            return []
+        }
+        for index in decoded.indices where decoded[index].state == .running {
+            decoded[index].state = .interrupted
+        }
+        return decoded
+    }
+}
