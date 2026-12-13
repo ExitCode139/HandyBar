@@ -14,5 +14,8 @@ DerivedData/
 # Python
 __pycache__/
 
+# fetch_models.py skip-state (verified release zips; build cache, not source)
+.model-state/
+
 # xcodegen-generated project; project.yml is the single source of truth
 HandyBar.xcodeproj/

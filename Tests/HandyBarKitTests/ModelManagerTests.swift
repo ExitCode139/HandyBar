@@ -1,4 +1,5 @@
 import XCTest
+import CryptoKit
 import HandyBarKit
 
 final class ModelManagerTests: XCTestCase {
@@ -51,15 +52,18 @@ final class ModelManagerTests: XCTestCase {
 
     // MARK: - Fixtures
 
-    /// Sample payload standing in for a downloadable model artifact.
-    private static let downloadBytes = Data("downloadable-model-bytes".utf8)
-    /// SHA-256 of `downloadBytes`, used as the manifest's expected hash.
-    private static let downloadSHA = "3da2fd7194b3787cfdd811c997e9e2c061d5cb0b9ac3c7bf9174dcde4093ba64"
+    /// The downloadable model's artifact name; release zips wrap it as
+    /// `<artifactName>/...` (controller ruling C: downloads are zip-based).
+    private static let artifactName = "RealESRGAN_general_x4v3.mlmodelc"
+    /// File stored inside the test artifact zip.
+    private static let artifactFileContents = Data("downloadable-model-bytes".utf8)
     /// Payload whose hash differs from the manifest's — stands in for a
     /// corrupted download.
     private static let corruptedBytes = Data("corrupted-download-bytes".utf8)
 
-    private static let manifestJSON = """
+    /// Manifest template; `__DOWNLOAD_SHA__` is replaced with the SHA-256 of
+    /// the zip the mock serves (the manifest records the ZIP asset's hash).
+    private static let manifestTemplate = """
     {
       "version": 1,
       "models": [
@@ -88,7 +92,7 @@ final class ModelManagerTests: XCTestCase {
           "fileName": "RealESRGAN_general_x4v3.mlmodelc",
           "kind": "download",
           "precision": "fp16",
-          "sha256": "3da2fd7194b3787cfdd811c997e9e2c061d5cb0b9ac3c7bf9174dcde4093ba64",
+          "sha256": "__DOWNLOAD_SHA__",
           "sizeBytes": 2400000,
           "sourceURL": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/realesr-general-x4v3.pth",
           "license": "BSD-3"
@@ -97,15 +101,60 @@ final class ModelManagerTests: XCTestCase {
     }
     """
 
+    private func makeManifest(zipSHA: String) throws -> ModelManifest {
+        let json = Self.manifestTemplate
+            .replacingOccurrences(of: "__DOWNLOAD_SHA__", with: zipSHA)
+        return try JSONDecoder().decode(ModelManifest.self, from: Data(json.utf8))
+    }
+
+    /// Builds a real zip (via /usr/bin/zip) containing
+    /// `<artifactName>/weights.bin` — the same layout release zips use.
+    private func buildArtifactZip() throws -> Data {
+        let stage = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HandyBar-ZipStage-\(UUID().uuidString)")
+        let artifactDir = stage.appendingPathComponent(Self.artifactName)
+        try FileManager.default.createDirectory(at: artifactDir, withIntermediateDirectories: true)
+        try Self.artifactFileContents.write(to: artifactDir.appendingPathComponent("weights.bin"))
+
+        let zipURL = stage.appendingPathComponent("artifact.zip")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+        process.currentDirectoryURL = stage
+        process.arguments = ["-q", "-r", zipURL.path, Self.artifactName]
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0, "failed to build the test zip fixture")
+
+        let data = try Data(contentsOf: zipURL)
+        try? FileManager.default.removeItem(at: stage)
+        return data
+    }
+
+    private func sha256Hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     private var cacheDirectory: URL!
     private var manifest: ModelManifest!
+
+    /// The extracted artifact directory the manager must produce/return.
+    private var artifactURL: URL {
+        cacheDirectory.appendingPathComponent(Self.artifactName)
+    }
+
+    /// The receipt file recording which zip asset the artifact came from.
+    private var receiptURL: URL {
+        cacheDirectory.appendingPathComponent("\(Self.artifactName).receipt")
+    }
 
     override func setUp() {
         super.setUp()
         cacheDirectory = FileManager.default.temporaryDirectory
             .appendingPathComponent("HandyBar-ModelManagerTests-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
-        manifest = try! JSONDecoder().decode(ModelManifest.self, from: Data(Self.manifestJSON.utf8))
+        // Placeholder download hash; download tests rebuild the manifest with
+        // the real zip hash.
+        manifest = try! makeManifest(zipSHA: "3da2fd7194b3787cfdd811c997e9e2c061d5cb0b9ac3c7bf9174dcde4093ba64")
         MockURLProtocol.stub = nil
         MockURLProtocol.requestCount = 0
     }
@@ -117,15 +166,17 @@ final class ModelManagerTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeManager(bundledLocator: @escaping (String) -> URL? = { _ in nil }) -> ModelManager {
-        ModelManager(manifest: manifest,
+    private func makeManager(manifest: ModelManifest? = nil,
+                             bundledLocator: @escaping (String) -> URL? = { _ in nil }) -> ModelManager {
+        ModelManager(manifest: manifest ?? self.manifest!,
                      bundledLocator: bundledLocator,
                      cacheDirectory: cacheDirectory,
                      session: makeMockSession())
     }
 
-    private var downloadCacheURL: URL {
-        cacheDirectory.appendingPathComponent("RealESRGAN_general_x4v3.mlmodelc")
+    private func receiptText() throws -> String {
+        try String(contentsOf: receiptURL, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: - Tests
@@ -133,7 +184,8 @@ final class ModelManagerTests: XCTestCase {
     /// The v1 manifest decodes with every field, including the `precision`
     /// field added up front (controller ruling: no schema change in Task 5).
     func test_manifest_decodes_v1() throws {
-        let decoded = try JSONDecoder().decode(ModelManifest.self, from: Data(Self.manifestJSON.utf8))
+        let decoded = try JSONDecoder().decode(
+            ModelManifest.self, from: Data(Self.manifestTemplate.utf8))
         XCTAssertEqual(decoded.version, 1)
         XCTAssertEqual(decoded.models.count, 3)
 
@@ -147,7 +199,8 @@ final class ModelManagerTests: XCTestCase {
 
         let general = try XCTUnwrap(decoded.models.first { $0.id == "general-x4v3" })
         XCTAssertEqual(general.kind, "download")
-        XCTAssertEqual(general.sha256, Self.downloadSHA)
+        XCTAssertEqual(general.precision, "fp16")
+        XCTAssertFalse(general.sha256.isEmpty)
     }
 
     /// Unknown ids throw `UpscaleError.modelNotFound(id)`; known ids resolve.
@@ -190,23 +243,35 @@ final class ModelManagerTests: XCTestCase {
         }
     }
 
-    /// A successful download verifies the SHA-256 and writes the cache file.
+    /// A successful download verifies the zip's SHA-256, extracts the artifact
+    /// into the cache, and writes a receipt recording the zip-asset hash.
     func test_download_success_verifies_sha_and_writes_cache() async throws {
-        MockURLProtocol.stub = MockURLProtocol.Stub(data: Self.downloadBytes)
-        let manager = makeManager()
+        let zip = try buildArtifactZip()
+        MockURLProtocol.stub = MockURLProtocol.Stub(data: zip)
+        let manager = makeManager(manifest: try makeManifest(zipSHA: sha256Hex(zip)))
 
         let url = try await manager.modelURL(for: "general-x4v3")
-        XCTAssertEqual(url, downloadCacheURL)
+        // Compare filesystem paths, not URL equality: on recent Foundation a
+        // file URL built while its directory already exists carries a trailing
+        // slash in absoluteString (and != the slash-less form) even though both
+        // point at the same location. `.path` is the location that matters.
+        XCTAssertEqual(url.path, artifactURL.path)
         XCTAssertEqual(MockURLProtocol.requestCount, 1)
-        let cached = try Data(contentsOf: downloadCacheURL)
-        XCTAssertEqual(cached, Self.downloadBytes)
+
+        // The zip was extracted into the cache...
+        let weights = try Data(contentsOf: artifactURL.appendingPathComponent("weights.bin"))
+        XCTAssertEqual(weights, Self.artifactFileContents)
+        // ...and the receipt records the zip-asset hash it came from.
+        XCTAssertEqual(try receiptText(), sha256Hex(zip))
     }
 
-    /// Review Focus #5: a hash mismatch errors out and leaves no cache file
-    /// (and no tmp debris) behind — after at most 2 attempts.
+    /// Review Focus #5: a hash mismatch errors out and leaves no cache state
+    /// behind — no artifact, no receipt, no tmp debris — after at most 2 attempts.
     func test_download_hash_mismatch_errors_and_leaves_no_cache_file() async throws {
+        let zip = try buildArtifactZip()
+        // Manifest expects the real zip's hash; the stub serves different bytes.
         MockURLProtocol.stub = MockURLProtocol.Stub(data: Self.corruptedBytes)
-        let manager = makeManager()
+        let manager = makeManager(manifest: try makeManifest(zipSHA: sha256Hex(zip)))
 
         do {
             _ = try await manager.modelURL(for: "general-x4v3")
@@ -218,23 +283,54 @@ final class ModelManagerTests: XCTestCase {
             XCTAssertEqual(id, "general-x4v3")
         }
 
-        XCTAssertFalse(FileManager.default.fileExists(atPath: downloadCacheURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: artifactURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: receiptURL.path))
         let debris = try FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path)
         XCTAssertEqual(debris, [])
         XCTAssertEqual(MockURLProtocol.requestCount, 2)  // max 2 attempts, no more
     }
 
-    /// A cache file that already passes SHA-256 verification is used as-is —
-    /// zero network requests.
+    /// A cache that already passes verification (artifact + matching receipt)
+    /// is used as-is — zero network requests.
     func test_cached_valid_model_skips_network() async throws {
-        try Self.downloadBytes.write(to: downloadCacheURL)
+        let zip = try buildArtifactZip()
+        let zipSHA = sha256Hex(zip)
+        // Pre-place a valid cache: extracted artifact + matching receipt.
+        try FileManager.default.createDirectory(at: artifactURL, withIntermediateDirectories: true)
+        try Data("cached-weights".utf8)
+            .write(to: artifactURL.appendingPathComponent("weights.bin"))
+        try zipSHA.write(to: receiptURL, atomically: true, encoding: .utf8)
         // If the manager ignored the cache, the stub data would fail hashing.
         MockURLProtocol.stub = MockURLProtocol.Stub(data: Self.corruptedBytes)
-        let manager = makeManager()
+        let manager = makeManager(manifest: try makeManifest(zipSHA: zipSHA))
 
         let url = try await manager.modelURL(for: "general-x4v3")
-        XCTAssertEqual(url, downloadCacheURL)
+        XCTAssertEqual(url.path, artifactURL.path)  // path, not URL equality (Foundation slash quirk)
         XCTAssertEqual(MockURLProtocol.requestCount, 0)
-        XCTAssertEqual(try Data(contentsOf: downloadCacheURL), Self.downloadBytes)
+        // Cache untouched.
+        let weights = try Data(contentsOf: artifactURL.appendingPathComponent("weights.bin"))
+        XCTAssertEqual(weights, Data("cached-weights".utf8))
+    }
+
+    /// An artifact whose receipt does not match the manifest (older release)
+    /// is treated as stale: re-downloaded, re-extracted, receipt refreshed.
+    func test_stale_receipt_triggers_redownload() async throws {
+        let zip = try buildArtifactZip()
+        let zipSHA = sha256Hex(zip)
+        // Pre-place an artifact from an older release plus its stale receipt.
+        try FileManager.default.createDirectory(at: artifactURL, withIntermediateDirectories: true)
+        try Data("older-weights".utf8)
+            .write(to: artifactURL.appendingPathComponent("weights.bin"))
+        try sha256Hex(Data("older-model-release".utf8))
+            .write(to: receiptURL, atomically: true, encoding: .utf8)
+        MockURLProtocol.stub = MockURLProtocol.Stub(data: zip)
+        let manager = makeManager(manifest: try makeManifest(zipSHA: zipSHA))
+
+        let url = try await manager.modelURL(for: "general-x4v3")
+        XCTAssertEqual(url.path, artifactURL.path)  // path, not URL equality (Foundation slash quirk)
+        XCTAssertEqual(MockURLProtocol.requestCount, 1)  // re-downloaded despite the artifact
+        let weights = try Data(contentsOf: artifactURL.appendingPathComponent("weights.bin"))
+        XCTAssertEqual(weights, Self.artifactFileContents)
+        XCTAssertEqual(try receiptText(), zipSHA)
     }
 }

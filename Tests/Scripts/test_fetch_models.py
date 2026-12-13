@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Unit tests for Scripts/fetch_models.py.
+"""Unit tests for scripts/fetch_models.py.
 
 No test here touches the network: downloads are redirected to local
-file:// URLs by patching `asset_url`.
+file:// URLs by patching `asset_url`. Skip-state (the verified zips) lives
+OUTSIDE the bundle destination — tests pass an explicit --state dir (and
+one pure test pins the default location).
 
 Run with: python3 -m unittest discover -s Tests/Scripts
 """
@@ -17,6 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
+REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SCRIPTS))
 import fetch_models  # noqa: E402
 
@@ -86,6 +89,11 @@ class FetchModelsPureFunctionTests(unittest.TestCase):
             target.write_bytes(b"good")
             self.assertFalse(fetch_models.needs_fetch(target, expected))
 
+    def test_default_state_dir_is_repo_root_model_state(self):
+        # Pure path computation; the directory itself is not created here.
+        self.assertEqual(fetch_models.default_state_dir(),
+                         REPO_ROOT / ".model-state")
+
 
 class FetchModelsIntegrationTests(unittest.TestCase):
 
@@ -93,7 +101,7 @@ class FetchModelsIntegrationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             dest = tmp / "Models"
-            dest.mkdir()
+            state = tmp / "state"
             file_name = "RealESRGAN_x4plus.mlmodelc"
             inner = file_name + "/weights.bin"
             zip_path = write_zip(tmp / (file_name + ".zip"), inner, b"model-bytes")
@@ -112,31 +120,34 @@ class FetchModelsIntegrationTests(unittest.TestCase):
                     "fetch_models.py",
                     "--manifest", str(manifest_path),
                     "--dest", str(dest),
+                    "--state", str(state),
                     "--tag", "models-v1",
                 ])
             self.assertEqual(rc, 0)
             self.assertEqual(calls, [("models-v1", file_name)])
-            # The zip content was extracted into dest...
+            # dest is bundle-pristine: ONLY the extracted artifact, no zips.
+            self.assertEqual([p.name for p in dest.iterdir()], [file_name])
             self.assertTrue((dest / inner).is_file())
             self.assertEqual((dest / inner).read_bytes(), b"model-bytes")
-            # ...and the verified zip stays behind as the skip marker.
-            self.assertTrue((dest / (file_name + ".zip")).is_file())
+            # The verified zip lives in the state dir (outside the bundle).
+            self.assertEqual([p.name for p in state.iterdir()], [file_name + ".zip"])
 
-            # Rerun: marker present + hash matches → skip, no download.
+            # Rerun: state marker present + hash matches → skip, no download.
             with mock.patch.object(fetch_models, "asset_url", fake_asset_url):
                 rc = fetch_models.main([
                     "fetch_models.py",
                     "--manifest", str(manifest_path),
                     "--dest", str(dest),
+                    "--state", str(state),
                 ])
             self.assertEqual(rc, 0)
             self.assertEqual(len(calls), 1)  # no second download
 
-    def test_fetch_hash_mismatch_exits_one_and_extracts_nothing(self):
+    def test_fetch_hash_mismatch_exits_one_and_writes_nothing(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             dest = tmp / "Models"
-            dest.mkdir()
+            state = tmp / "state"
             file_name = "RealESRGAN_x4plus.mlmodelc"
             zip_path = write_zip(tmp / (file_name + ".zip"),
                                  file_name + "/weights.bin", b"model-bytes")
@@ -152,15 +163,18 @@ class FetchModelsIntegrationTests(unittest.TestCase):
                     "fetch_models.py",
                     "--manifest", str(manifest_path),
                     "--dest", str(dest),
+                    "--state", str(state),
                 ])
             self.assertEqual(rc, 1)
-            # Nothing extracted, no marker, no tmp debris.
+            # Nothing extracted into dest, no state marker, no tmp debris.
             self.assertEqual(list(dest.iterdir()), [])
+            self.assertEqual(list(state.iterdir()), [])
 
     def test_download_kind_entries_are_skipped(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             dest = tmp / "Models"
+            state = tmp / "state"
             entry = dict(bundled_entry(file_name="RealESRGAN_general_x4v3.mlmodelc"),
                          id="general-x4v3", kind="download")
             manifest_path = write_manifest(tmp / "ModelManifest.json", [entry])
@@ -173,6 +187,7 @@ class FetchModelsIntegrationTests(unittest.TestCase):
                     "fetch_models.py",
                     "--manifest", str(manifest_path),
                     "--dest", str(dest),
+                    "--state", str(state),
                 ])
             self.assertEqual(rc, 0)
             self.assertEqual(list(dest.iterdir()), [])

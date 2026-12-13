@@ -31,20 +31,29 @@ public struct ModelManifest: Codable, Sendable {
 public enum ModelManagerError: Error {
     /// The network request failed after the allowed attempts.
     case downloadFailed(String)
-    /// The downloaded/cached bytes did not match the manifest SHA-256.
+    /// The downloaded bytes did not match the manifest's zip-asset SHA-256.
     case hashMismatch(String)
+    /// The verified zip could not be extracted, or did not contain the
+    /// expected top-level `<fileName>` artifact.
+    case extractionFailed(String)
 }
 
 /// Resolves model identifiers to usable URLs.
 ///
 /// - `bundled` entries go through the injected `bundledLocator`
 ///   (in the app: `Bundle.main.url(forResource:withExtension:)`).
-/// - `download` entries check `cacheDirectory/fileName` first; a present file
-///   is used only after its SHA-256 matches the manifest (a stale file is
-///   removed and re-fetched). Otherwise the asset is downloaded atomically
-///   (tmp file → SHA-256 verify → rename), at most 2 attempts, no resume —
-///   the artifacts are a few MB, so a redownload is cheap. A hash mismatch
-///   leaves no cache file behind.
+/// - `download` entries use zip-based distribution (controller ruling C:
+///   `.mlmodelc` artifacts are directories, so Releases host them as
+///   `<fileName>.zip` and the manifest records the ZIP asset's SHA-256).
+///   The cache is the extracted artifact directory `cacheDirectory/<fileName>`
+///   plus a receipt file `cacheDirectory/<fileName>.receipt` recording the
+///   zip-asset hash it was extracted from. A cache hit requires the artifact
+///   AND a matching receipt (zero network); a stale artifact/receipt pair is
+///   dropped and re-fetched. Otherwise: download the zip to a tmp file →
+///   verify its SHA-256 against the manifest → extract → move the artifact
+///   into place → write the receipt. At most 2 attempts, no resume — the
+///   artifacts are a few MB, so a redownload is cheap. Any failure leaves no
+///   cache artifact, no receipt, and no tmp debris behind (retry-safe).
 public final class ModelManager {
 
     /// Release tag the app downloads from. Pinned to match the tag CI/build
@@ -98,48 +107,84 @@ public final class ModelManager {
     private func verifiedDownload(of entry: ModelManifestEntry) async throws -> URL {
         let fileManager = FileManager.default
         let cacheURL = cacheDirectory.appendingPathComponent(entry.fileName)
+        let receiptURL = cacheDirectory.appendingPathComponent("\(entry.fileName).receipt")
         try fileManager.createDirectory(at: cacheDirectory, withIntermediateDirectories: true)
 
-        // 1. Valid cache hit → no network at all.
-        if fileManager.fileExists(atPath: cacheURL.path) {
-            if (try? sha256(ofFileAt: cacheURL)) == entry.sha256.lowercased() {
-                return cacheURL
-            }
-            // Stale or corrupt cache → drop it and re-fetch below.
-            try? fileManager.removeItem(at: cacheURL)
+        // 1. Valid cache hit: artifact present AND receipt matches the
+        //    manifest's zip-asset hash → no network at all.
+        if fileManager.fileExists(atPath: cacheURL.path),
+           let receipt = try? String(contentsOf: receiptURL, encoding: .utf8),
+           receipt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+               == entry.sha256.lowercased() {
+            return cacheURL
         }
+        // Stale or incomplete cache → drop artifact + receipt, re-fetch below.
+        try? fileManager.removeItem(at: cacheURL)
+        try? fileManager.removeItem(at: receiptURL)
 
-        // 2. Atomic download with verification, at most 2 attempts.
+        // 2. Atomic zip download with verification, at most 2 attempts.
         var lastError: Error?
         for _ in 0..<2 {
-            let tmpURL = cacheDirectory.appendingPathComponent(
-                "\(entry.fileName).download-\(UUID().uuidString)")
+            let tmpZip = cacheDirectory.appendingPathComponent(
+                "\(entry.fileName).zip-\(UUID().uuidString)")
+            let tmpExtract = cacheDirectory.appendingPathComponent(
+                "\(entry.fileName).extract-\(UUID().uuidString)")
             do {
                 let (data, response) = try await session.data(from: Self.downloadURL(for: entry))
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                     throw ModelManagerError.downloadFailed(entry.id)
                 }
-                try data.write(to: tmpURL)
-                guard (try? sha256(ofFileAt: tmpURL)) == entry.sha256.lowercased() else {
+                try data.write(to: tmpZip)
+                guard (try? sha256(ofFileAt: tmpZip)) == entry.sha256.lowercased() else {
                     throw ModelManagerError.hashMismatch(entry.id)
                 }
-                try fileManager.moveItem(at: tmpURL, to: cacheURL)
+                try fileManager.createDirectory(at: tmpExtract, withIntermediateDirectories: true)
+                try Self.unzip(archive: tmpZip, to: tmpExtract, modelID: entry.id)
+                // Release-zip convention: the zip wraps the top-level <fileName> artifact.
+                let extractedArtifact = tmpExtract.appendingPathComponent(entry.fileName)
+                guard fileManager.fileExists(atPath: extractedArtifact.path) else {
+                    throw ModelManagerError.extractionFailed(entry.id)
+                }
+                try fileManager.moveItem(at: extractedArtifact, to: cacheURL)
+                // Receipt last: the cache is valid only when artifact AND
+                // receipt are both in place.
+                try entry.sha256.lowercased()
+                    .write(to: receiptURL, atomically: true, encoding: .utf8)
                 return cacheURL
             } catch {
                 lastError = error
-                // Never leave a cache file (or tmp debris) behind on failure.
-                try? fileManager.removeItem(at: tmpURL)
+                // Retry-safe: no cache artifact, receipt, or tmp debris on failure.
+                try? fileManager.removeItem(at: tmpZip)
+                try? fileManager.removeItem(at: tmpExtract)
+                try? fileManager.removeItem(at: cacheURL)
+                try? fileManager.removeItem(at: receiptURL)
             }
         }
         throw lastError ?? ModelManagerError.downloadFailed(entry.id)
     }
 
+    /// Extracts `archive` into the existing `destination` directory using
+    /// macOS's built-in `ditto` tool.
+    private static func unzip(archive: URL, to destination: URL, modelID: String) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        process.arguments = ["-x", "-k", archive.path, destination.path]
+        process.standardError = Pipe()
+        process.standardOutput = Pipe()
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw ModelManagerError.extractionFailed(modelID)
+        }
+    }
+
     /// Release asset URL for a manifest entry (tag pinned in `releaseTag`).
+    /// The asset is `<fileName>.zip` wrapping the top-level `<fileName>` artifact.
     private static func downloadURL(for entry: ModelManifestEntry) -> URL {
         // Safe to force-unwrap: the base is a constant and the pinned model
         // file names contain no characters needing percent-encoding.
         URL(string: "https://github.com/ExitCode139/HandyBar/releases/download/"
-            + "\(releaseTag)/\(entry.fileName)")!
+            + "\(releaseTag)/\(entry.fileName).zip")!
     }
 
     /// Lowercase hex SHA-256 of the file at `url`.

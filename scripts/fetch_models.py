@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 """Fetch bundled models from GitHub Releases into a build destination.
 
-Usage: python3 Scripts/fetch_models.py --manifest <path> --dest <dir> [--tag <tag>]
+Usage: python3 Scripts/fetch_models.py --manifest <path> --dest <dir>
+                                       [--state <dir>] [--tag <tag>]
 
-For every `kind=bundled` manifest entry: if `<dest>/<fileName>.zip` is already
-present and its SHA-256 matches the manifest, skip it; otherwise download
+For every `kind=bundled` manifest entry: if the state marker
+`<state>/<fileName>.zip` is already present and its SHA-256 matches the
+manifest, skip it; otherwise download
 `https://github.com/ExitCode139/HandyBar/releases/download/<tag>/<fileName>.zip`,
-verify its SHA-256 against the manifest, extract it into `<dest>`, and keep the
-verified zip in `<dest>` as the cache marker for later skip runs.
+verify its SHA-256 against the manifest, extract it into `<dest>`, and move
+the verified zip into `<state>` as the marker for later skip runs.
+
+`<dest>` is copied into the app bundle and must stay bundle-pristine: it
+receives ONLY extracted artifacts — never zips or state files. The skip
+state therefore lives outside dest; default `<repo-root>/.model-state`
+(gitignored), overridable with --state (CI may point it at a cached path).
 
 `kind=download` entries are the app's on-demand models; this script skips them.
 
@@ -74,7 +81,13 @@ def _load_manifest(path):
     return manifest
 
 
-def fetch_all(manifest_path, dest, tag):
+def default_state_dir():
+    """Default skip-state location: `<repo-root>/.model-state` (outside any
+    bundle destination). Pure path computation; the directory is not created."""
+    return Path(__file__).resolve().parents[1] / ".model-state"
+
+
+def fetch_all(manifest_path, dest, tag, state_dir):
     """Fetch, verify and extract every bundled entry; returns an exit code."""
     try:
         manifest = _load_manifest(manifest_path)
@@ -85,8 +98,9 @@ def fetch_all(manifest_path, dest, tag):
 
     try:
         dest.mkdir(parents=True, exist_ok=True)
+        state_dir.mkdir(parents=True, exist_ok=True)
     except OSError as e:
-        print("error: cannot create destination {}: {}".format(dest, e),
+        print("error: cannot create destination/state directory: {}".format(e),
               file=sys.stderr)
         return 2
 
@@ -106,13 +120,13 @@ def fetch_all(manifest_path, dest, tag):
                 entry.get("id", "?")), file=sys.stderr)
             return 2
 
-        zip_path = dest / (file_name + ".zip")
-        if not needs_fetch(zip_path, expected):
+        state_zip = state_dir / (file_name + ".zip")
+        if not needs_fetch(state_zip, expected):
             print("skip (verified): {}".format(file_name))
             continue
 
         url = asset_url(tag, file_name)
-        tmp_path = dest / (file_name + ".zip.download")
+        tmp_path = state_dir / (file_name + ".zip.download")
         print("fetching {} ...".format(url))
         try:
             download_to(url, tmp_path)
@@ -138,8 +152,9 @@ def fetch_all(manifest_path, dest, tag):
             _remove_quietly(tmp_path)
             return 1
 
-        # Keep the verified zip as the skip marker for future runs.
-        os.replace(tmp_path, zip_path)
+        # Move the verified zip into the state dir (outside the bundle dest);
+        # it becomes the skip marker for future runs.
+        os.replace(tmp_path, state_zip)
         print("ok: {}".format(file_name))
     return 0
 
@@ -151,12 +166,17 @@ def main(argv=None):
     parser.add_argument("--manifest", required=True,
                         help="path to ModelManifest.json")
     parser.add_argument("--dest", required=True,
-                        help="destination directory (created if missing)")
+                        help="destination directory for extracted artifacts "
+                             "(bundle-pristine; created if missing)")
+    parser.add_argument("--state", default=None,
+                        help="skip-state directory for verified zips, OUTSIDE "
+                             "the bundle dest (default: {})".format(default_state_dir()))
     parser.add_argument("--tag", default=DEFAULT_TAG,
                         help="release tag (default: {})".format(DEFAULT_TAG))
     args = parser.parse_args(argv[1:] if argv is not None else None)
+    state_dir = Path(args.state) if args.state else default_state_dir()
     try:
-        return fetch_all(args.manifest, Path(args.dest), args.tag)
+        return fetch_all(args.manifest, Path(args.dest), args.tag, state_dir)
     except OSError as e:
         print("error: {}".format(e), file=sys.stderr)
         return 2
