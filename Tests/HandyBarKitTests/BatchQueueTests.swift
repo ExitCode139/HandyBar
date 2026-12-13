@@ -348,6 +348,37 @@ final class BatchQueueTests: XCTestCase {
         XCTAssertEqual(self.item(okQueue, done.id)?.state, .completed)
     }
 
+    func test_persistence_error_surfaces_when_store_unwritable() throws {
+        let dir = try makeTempDir()
+        // A regular file standing where the queue's store directory should be:
+        // both createDirectory and the atomic write fail.
+        let blocker = dir.appendingPathComponent("blocker")
+        try Data().write(to: blocker)
+        let queue = successQueue(storeURL: blocker.appendingPathComponent("queue.json"))
+        XCTAssertNil(queue.persistenceError)
+
+        // The in-memory queue keeps working...
+        let item = try queue.enqueue(input: try makeInput(in: dir, "a.png"), scale: 2, modelID: "m")
+        XCTAssertEqual(queue.items.map(\.id), [item.id])
+        // ...but the failed write is no longer silent (Task 9 minor #3).
+        XCTAssertNotNil(queue.persistenceError)
+    }
+
+    func test_retry_cancelled_item_requeues_and_runs() async throws {
+        let dir = try makeTempDir()
+        let queue = successQueue(storeURL: dir.appendingPathComponent("queue.json"))
+        let first = try queue.enqueue(input: try makeInput(in: dir, "a.png"), scale: 2, modelID: "m")
+
+        // Cancel while queued → outright cancellation, no engine involved.
+        queue.cancel(id: first.id)
+        XCTAssertEqual(item(queue, first.id)?.state, .cancelled)
+
+        // Owner ruling (Task 8 mockup annotation ②): retry also applies to
+        // cancelled items — they requeue and run like failed ones.
+        queue.retry(id: first.id)
+        try await pollUntil { self.item(queue, first.id)?.state == .completed }
+    }
+
     func test_clear_completed_removes_completed_only() async throws {
         let dir = try makeTempDir()
         let queue = BatchQueue(engineFactory: { _ in FakeUpscaleEngine(.failOnInput("bad")) },

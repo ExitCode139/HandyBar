@@ -39,6 +39,12 @@ public struct QueueItem: Codable, Sendable, Equatable, Identifiable {
 public final class BatchQueue: ObservableObject {
     @Published public private(set) var items: [QueueItem] = []
 
+    /// Set when the JSON queue-state write fails (unwritable store, full
+    /// disk); `nil` once a write succeeds again. Write failures never block
+    /// the in-memory queue — this is the UI's only signal that queue state
+    /// isn't persisting (Task 9 minor #3).
+    @Published public private(set) var persistenceError: String?
+
     private let engineFactory: (String) throws -> ProgressReportingUpscaleEngine
     private let storeURL: URL
     private let maxConcurrent: Int
@@ -112,11 +118,14 @@ public final class BatchQueue: ObservableObject {
         }
     }
 
-    /// Moves a `failed` or `interrupted` item back to `queued` and resumes
-    /// processing. No-op for any other state.
+    /// Moves a `failed`, `cancelled`, or `interrupted` item back to `queued`
+    /// and resumes processing. No-op for any other state. (Cancelled items are
+    /// retryable per the owner-approved interaction spec — mockup frame 4,
+    /// annotation ②.)
     public func retry(id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        guard items[index].state == .failed || items[index].state == .interrupted else { return }
+        guard items[index].state == .failed || items[index].state == .cancelled
+                || items[index].state == .interrupted else { return }
         items[index].state = .queued
         items[index].progress = 0
         items[index].errorMessage = nil
@@ -238,12 +247,19 @@ public final class BatchQueue: ObservableObject {
     // MARK: - Persistence
 
     /// Writes the queue to `storeURL` atomically. Write failures (unwritable
-    /// store, full disk) are ignored: the in-memory queue keeps working.
+    /// store, full disk) don't block the in-memory queue; they surface through
+    /// `persistenceError` so the UI can tell the user queue state isn't
+    /// persisting (Task 9 minor #3).
     private func persist() {
-        guard let data = try? JSONEncoder().encode(items) else { return }
-        try? fileManager.createDirectory(at: storeURL.deletingLastPathComponent(),
-                                         withIntermediateDirectories: true)
-        try? data.write(to: storeURL, options: .atomic)
+        do {
+            let data = try JSONEncoder().encode(items)
+            try fileManager.createDirectory(at: storeURL.deletingLastPathComponent(),
+                                             withIntermediateDirectories: true)
+            try data.write(to: storeURL, options: .atomic)
+            persistenceError = nil
+        } catch {
+            persistenceError = error.localizedDescription
+        }
     }
 
     /// Loads persisted items; missing or corrupt JSON yields a clean empty

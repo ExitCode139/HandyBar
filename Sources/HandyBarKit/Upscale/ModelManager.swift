@@ -25,6 +25,11 @@ public struct ModelManifestEntry: Codable, Sendable, Equatable {
 public struct ModelManifest: Codable, Sendable {
     public let version: Int
     public let models: [ModelManifestEntry]
+
+    public init(version: Int, models: [ModelManifestEntry]) {
+        self.version = version
+        self.models = models
+    }
 }
 
 /// Failures specific to `ModelManager`'s download path.
@@ -84,6 +89,11 @@ public final class ModelManager {
         }
         return entry
     }
+
+    /// All manifest entries, in manifest order. The upscaler window's model
+    /// picker builds from this (Task 9 minor #1), so a manifest change can't
+    /// orphan or miss a picker option.
+    public var entries: [ModelManifestEntry] { manifest.models }
 
     /// Resolves `id` to a URL Core ML can load the model from.
     public func modelURL(for id: String) async throws -> URL {

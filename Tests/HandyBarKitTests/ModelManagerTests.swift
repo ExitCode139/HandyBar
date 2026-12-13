@@ -337,4 +337,36 @@ final class ModelManagerTests: XCTestCase {
         XCTAssertEqual(weights, Self.artifactFileContents)
         XCTAssertEqual(try receiptText(), zipSHA)
     }
+
+    /// `entries` exposes the manifest's models in order — the upscaler window's
+    /// model picker builds from it (Task 9 minor #1: a manifest change can't
+    /// orphan or miss a picker option).
+    func test_entries_exposes_manifest_models_in_order() throws {
+        let manager = makeManager()
+        XCTAssertEqual(manager.entries.map(\.id), ["x4plus", "anime-6b", "general-x4v3"])
+        XCTAssertEqual(manager.entries, manager.entries) // Equatable passthrough sanity
+        // An empty manifest yields no entries (the app's corrupt-manifest fallback).
+        let empty = ModelManager(manifest: ModelManifest(version: 0, models: []),
+                                 bundledLocator: { _ in nil },
+                                 cacheDirectory: cacheDirectory)
+        XCTAssertEqual(empty.entries, [])
+    }
+
+    /// The repo's committed `ModelManifest.json` decodes and injects into a
+    /// `ModelManager` (Task 9 Step 1's wiring, verified at the Kit seam:
+    /// app-level `Bundle.main` loading can't run in unit tests).
+    func test_repo_manifest_decodes_and_injects_into_manager() throws {
+        let url = EngineTestSupport.repoRoot()
+            .appendingPathComponent("Sources/HandyBar/Resources/ModelManifest.json")
+        let data = try Data(contentsOf: url)
+        let manifest = try JSONDecoder().decode(ModelManifest.self, from: data)
+        let manager = makeManager(manifest: manifest)
+
+        XCTAssertEqual(manager.entries.map(\.id), ["x4plus", "anime-6b", "general-x4v3"])
+        let x4plus = try XCTUnwrap(manifest.models.first { $0.id == "x4plus" })
+        XCTAssertEqual(x4plus.kind, "bundled")
+        XCTAssertEqual(x4plus.precision, "fp32", "Task 5's parity winner is fp32")
+        let general = try XCTUnwrap(manifest.models.first { $0.id == "general-x4v3" })
+        XCTAssertEqual(general.kind, "download")
+    }
 }
