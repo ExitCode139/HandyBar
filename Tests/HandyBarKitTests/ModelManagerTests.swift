@@ -263,6 +263,10 @@ final class ModelManagerTests: XCTestCase {
         XCTAssertEqual(weights, Self.artifactFileContents)
         // ...and the receipt records the zip-asset hash it came from.
         XCTAssertEqual(try receiptText(), sha256Hex(zip))
+        // Finding 1: the success path must not leak tmp debris — after a
+        // successful download the cache holds ONLY the artifact dir + receipt.
+        let entries = try FileManager.default.contentsOfDirectory(atPath: cacheDirectory.path)
+        XCTAssertEqual(Set(entries), Set([Self.artifactName, "\(Self.artifactName).receipt"]))
     }
 
     /// Review Focus #5: a hash mismatch errors out and leaves no cache state

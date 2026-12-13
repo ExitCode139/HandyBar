@@ -192,6 +192,41 @@ class FetchModelsIntegrationTests(unittest.TestCase):
             self.assertEqual(rc, 0)
             self.assertEqual(list(dest.iterdir()), [])
 
+    def test_valid_state_with_empty_dest_reextracts_without_network(self):
+        # Finding 2: the skip contract is "dest exists AND zip hash matches".
+        # A valid state marker but a cleaned/empty dest must re-extract from the
+        # state zip OFFLINE (no network) — not skip with an empty bundle dest.
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dest = tmp / "Models"
+            state = tmp / "state"
+            file_name = "RealESRGAN_x4plus.mlmodelc"
+            inner = file_name + "/weights.bin"
+            zip_path = write_zip(tmp / (file_name + ".zip"), inner, b"model-bytes")
+            sha = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+            manifest_path = write_manifest(
+                tmp / "ModelManifest.json", [bundled_entry(file_name=file_name, sha=sha)])
+            # Pre-place a valid state marker; dest exists but is EMPTY.
+            state.mkdir(parents=True)
+            zip_path.rename(state / (file_name + ".zip"))
+            dest.mkdir(parents=True)
+
+            def forbidden(tag, name):
+                raise AssertionError("must not download when the state marker is valid")
+
+            with mock.patch.object(fetch_models, "asset_url", forbidden):
+                rc = fetch_models.main([
+                    "fetch_models.py",
+                    "--manifest", str(manifest_path),
+                    "--dest", str(dest),
+                    "--state", str(state),
+                ])
+            self.assertEqual(rc, 0)
+            # dest was re-populated from the state zip, offline.
+            self.assertEqual([p.name for p in dest.iterdir()], [file_name])
+            self.assertTrue((dest / inner).is_file())
+            self.assertEqual((dest / inner).read_bytes(), b"model-bytes")
+
 
 class FetchModelsCliTests(unittest.TestCase):
 

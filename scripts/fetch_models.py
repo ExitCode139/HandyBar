@@ -4,12 +4,15 @@
 Usage: python3 Scripts/fetch_models.py --manifest <path> --dest <dir>
                                        [--state <dir>] [--tag <tag>]
 
-For every `kind=bundled` manifest entry: if the state marker
-`<state>/<fileName>.zip` is already present and its SHA-256 matches the
-manifest, skip it; otherwise download
+For every `kind=bundled` manifest entry: skip ONLY when the state marker
+`<state>/<fileName>.zip` is present with a matching SHA-256 AND the artifact
+`<dest>/<fileName>` already exists. If the state marker is valid but the dest
+artifact is missing (cleaned bundle), re-extract from the state zip offline.
+Otherwise download
 `https://github.com/ExitCode139/HandyBar/releases/download/<tag>/<fileName>.zip`,
-verify its SHA-256 against the manifest, extract it into `<dest>`, and move
-the verified zip into `<state>` as the marker for later skip runs.
+verify its SHA-256 against the manifest, extract it into `<dest>` (clearing any
+stale artifact from an older release first), and move the verified zip into
+`<state>` as the marker for later skip runs.
 
 `<dest>` is copied into the app bundle and must stay bundle-pristine: it
 receives ONLY extracted artifacts — never zips or state files. The skip
@@ -121,10 +124,29 @@ def fetch_all(manifest_path, dest, tag, state_dir):
             return 2
 
         state_zip = state_dir / (file_name + ".zip")
+        dest_entry = dest / file_name
+
         if not needs_fetch(state_zip, expected):
-            print("skip (verified): {}".format(file_name))
+            # State marker is valid. Skip ONLY if the bundle dest also has the
+            # artifact (brief contract: "dest 已存在且 zip 哈希匹配").
+            if dest_entry.exists():
+                print("skip (verified): {}".format(file_name))
+                continue
+            # dest was cleaned but state is valid → re-extract from the state
+            # zip offline (no network), clearing any stale entry first.
+            print("re-extracting (state verified): {}".format(file_name))
+            try:
+                shutil.rmtree(dest_entry, ignore_errors=True)
+                with zipfile.ZipFile(state_zip) as zf:
+                    zf.extractall(dest)
+            except (zipfile.BadZipFile, OSError) as e:
+                print("error: cannot re-extract {} from state: {}".format(file_name, e),
+                      file=sys.stderr)
+                return 1
+            print("ok: {}".format(file_name))
             continue
 
+        # State marker missing/stale → download fresh.
         url = asset_url(tag, file_name)
         tmp_path = state_dir / (file_name + ".zip.download")
         print("fetching {} ...".format(url))
@@ -144,6 +166,9 @@ def fetch_all(manifest_path, dest, tag, state_dir):
             return 1
 
         try:
+            # Clear any stale per-model dest entry (an older release) before
+            # extracting fresh, so extractall does not overlay onto old files.
+            shutil.rmtree(dest_entry, ignore_errors=True)
             with zipfile.ZipFile(tmp_path) as zf:
                 zf.extractall(dest)
         except (zipfile.BadZipFile, OSError) as e:

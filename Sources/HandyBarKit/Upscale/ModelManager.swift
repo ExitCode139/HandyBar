@@ -129,6 +129,13 @@ public final class ModelManager {
                 "\(entry.fileName).zip-\(UUID().uuidString)")
             let tmpExtract = cacheDirectory.appendingPathComponent(
                 "\(entry.fileName).extract-\(UUID().uuidString)")
+            // Attempt-scoped cleanup: the tmp zip + tmp extract dir are removed
+            // whether this attempt succeeds (return) or throws — the success
+            // path must not leak full-size tmp debris into the cache.
+            defer {
+                try? fileManager.removeItem(at: tmpZip)
+                try? fileManager.removeItem(at: tmpExtract)
+            }
             do {
                 let (data, response) = try await session.data(from: Self.downloadURL(for: entry))
                 if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
@@ -153,9 +160,8 @@ public final class ModelManager {
                 return cacheURL
             } catch {
                 lastError = error
-                // Retry-safe: no cache artifact, receipt, or tmp debris on failure.
-                try? fileManager.removeItem(at: tmpZip)
-                try? fileManager.removeItem(at: tmpExtract)
+                // Retry-safe: no cache artifact or receipt on failure (the tmp
+                // files are removed by the attempt-scoped defer above).
                 try? fileManager.removeItem(at: cacheURL)
                 try? fileManager.removeItem(at: receiptURL)
             }
