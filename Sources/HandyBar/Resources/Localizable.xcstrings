@@ -224,6 +224,7 @@
     },
     "panel.quit" : {
       "comment" : "Quit menu-bar item button; the app is LSUIElement with no Dock icon, so this is the only in-app way to terminate.",
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
