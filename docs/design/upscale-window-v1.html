@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>HandyBar · 放大窗口交互稿 v1</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;background:#f5f5f7;color:#1d1d1f;padding:28px 16px;font-size:13px;line-height:1.45}
+h1{font-size:20px;text-align:center;margin-bottom:2px}
+.sub{text-align:center;color:#86868b;font-size:12px;margin-bottom:26px}
+.cap{width:720px;margin:0 auto 8px;font-weight:600;font-size:14px}
+.cap small{font-weight:400;color:#86868b;margin-left:8px}
+.frame{width:720px;margin:0 auto;background:#fff;border:1px solid #d2d2d7;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.08);overflow:hidden}
+.tbar{height:38px;background:#f6f6f6;border-bottom:1px solid #d2d2d7;display:flex;align-items:center;padding:0 12px;position:relative}
+.lights{display:flex;gap:8px}
+.dot{width:12px;height:12px;border-radius:50%}
+.r{background:#ff5f57}.y{background:#febc2e}.g{background:#28c840}
+.tbar .t{position:absolute;left:0;right:0;text-align:center;font-size:12px;color:#4d4d4d;pointer-events:none}
+.body{padding:16px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0}
+.lbl{color:#4d4d4d;min-width:36px}
+.sel{border:1px solid #d2d2d7;border-radius:6px;padding:4px 10px;background:#fff;font-size:12px;color:#1d1d1f}
+.seg{display:inline-flex;border:1px solid #d2d2d7;border-radius:6px;overflow:hidden;font-size:12px}
+.seg span{padding:4px 16px;background:#fff;color:#1d1d1f}
+.seg .on{background:#0071e3;color:#fff}
+.btn{border:1px solid #d2d2d7;border-radius:6px;padding:5px 14px;background:#fff;font-size:12px;color:#1d1d1f;display:inline-block}
+.btn.pri{background:#0071e3;border-color:#0071e3;color:#fff}
+.btn.dis{opacity:.4}
+.btn.sm{padding:3px 10px}
+.gear{border:1px solid #d2d2d7;border-radius:6px;padding:3px 9px;background:#fff;font-size:12px;color:#4d4d4d}
+.hint{color:#86868b;font-size:11.5px}
+.drop{border:1.5px dashed #c7c7cc;border-radius:8px;background:#fafafa;padding:26px;text-align:center;color:#86868b;margin-bottom:6px}
+.drop b{display:block;color:#4d4d4d;font-size:14px;margin-bottom:6px;font-weight:500}
+.list{border:1px solid #ececf0;border-radius:8px;overflow:hidden;margin:6px 0}
+.item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid #ececf0;background:#fff}
+.item:last-child{border-bottom:none}
+.thumb{width:34px;height:34px;border-radius:5px;background:#e8e8ed;flex:none;display:flex;align-items:center;justify-content:center;color:#aeaeb2;font-size:14px}
+.fname{font-size:12.5px}
+.fmeta{color:#86868b;font-size:11px}
+.spacer{flex:1}
+.tag{font-size:11px;color:#86868b}
+.pbar{width:150px;height:6px;background:#e8e8ed;border-radius:3px;flex:none}
+.pbar i{display:block;height:100%;background:#0071e3;border-radius:3px}
+.pct{font-size:11px;color:#4d4d4d;width:32px}
+.badge{font-size:11px;padding:2px 8px;border-radius:9px;flex:none}
+.b-ok{background:#e8f5e9;color:#2e7d32}
+.b-err{background:#fdecea;color:#c62828}
+.b-int{background:#fff3e0;color:#b25000}
+.b-grey{background:#f0f0f2;color:#6e6e73}
+.errtxt{font-size:11px;color:#c62828}
+.dim{opacity:.55}
+.warn{display:flex;gap:8px;align-items:flex-start;background:#fff8e6;border:1px solid #f5d97e;border-radius:8px;padding:9px 12px;margin:6px 0;font-size:12px;color:#7a5b00}
+.note{width:720px;margin:8px auto 30px;background:#eef4fb;border-left:3px solid #0071e3;border-radius:0 6px 6px 0;padding:9px 14px;font-size:12px;color:#333}
+.note b{color:#0b5cad}
+.note ul{margin:2px 0 0 16px;padding:0}
+</style>
+</head>
+<body>
+<h1>HandyBar · 图片放大窗口</h1>
+<div class="sub">交互稿 v1 · 2026-12-13 · 静态评审稿（中文体验；实际随系统 light/dark 自动适配）</div>
+
+<div class="cap">状态 1 · 空态（含空队列态）<small>无文件时的窗口</small></div>
+<div class="frame">
+  <div class="tbar"><div class="lights"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div><div class="t">图片放大</div></div>
+  <div class="body">
+    <div class="drop"><b>拖拽图片到此处，或点击选择</b><span class="hint">支持 PNG / JPG / HEIC / TIFF / WebP（WebP 仅可解码为输入）</span></div>
+    <div class="row"><span class="lbl">模型</span><span class="sel">RealESRGAN x4plus ▾</span><span class="lbl">倍率</span><span class="seg"><span>2x</span><span class="on">4x</span></span></div>
+    <div class="row"><span class="lbl">输出</span><span>与原图同目录（默认）</span><span class="gear">⚙</span></div>
+    <div class="row"><span class="btn pri dis">开始放大</span><span class="hint">队列为空时按钮置灰</span></div>
+  </div>
+</div>
+<div class="note"><b>标注：</b>「空队列态」与本空态合并为同一界面，不单独设稿。输出目录默认写在输入文件旁边；点 <b>⚙</b> 打开设置 →「放大」分组，可改输出目录 / 默认模型 / 默认倍率 / 输出格式。</div>
+
+<div class="cap">状态 2 · 有文件态<small>已添加 3 个文件，等待开始</small></div>
+<div class="frame">
+  <div class="tbar"><div class="lights"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div><div class="t">图片放大</div></div>
+  <div class="body">
+    <div class="list">
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">photo.png</span><br><span class="fmeta">4032 × 3024</span></span><span class="spacer"></span><span class="tag">排队中</span></div>
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">scan.jpg</span><br><span class="fmeta">2480 × 3508</span></span><span class="spacer"></span><span class="tag">排队中</span></div>
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">anime.png</span><br><span class="fmeta">1920 × 1080</span></span><span class="spacer"></span><span class="tag">排队中</span></div>
+    </div>
+    <div class="row"><span class="lbl">模型</span><span class="sel">RealESRGAN x4plus ▾</span><span class="lbl">倍率</span><span class="seg"><span>2x</span><span class="on">4x</span></span></div>
+    <div class="row"><span class="lbl">输出</span><span>与原图同目录（默认）</span><span class="gear">⚙</span></div>
+    <div class="row"><span class="btn pri">开始放大</span><span class="hint">3 个文件</span></div>
+  </div>
+</div>
+<div class="note"><b>标注：</b>① 输出默认为「与原图同目录」；改输出目录统一在设置（⚙）里做，窗口内不提供目录选择。② 倍率「2x」= 4x 推理 + 高质量下采样，界面只展示 2x，不向用户解释实现。</div>
+
+<div class="cap">状态 3 · 运行态<small>队列逐个处理，当前项显示进度</small></div>
+<div class="frame">
+  <div class="tbar"><div class="lights"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div><div class="t">图片放大</div></div>
+  <div class="body">
+    <div class="list">
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">photo.png</span><br><span class="fmeta">RealESRGAN x4plus · 4x</span></span><span class="spacer"></span><span class="pbar"><i style="width:62%"></i></span><span class="pct">62%</span><span class="btn sm">取消</span></div>
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">scan.jpg</span><br><span class="fmeta">RealESRGAN x4plus · 4x</span></span><span class="spacer"></span><span class="tag">排队中</span></div>
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">anime.png</span><br><span class="fmeta">RealESRGAN x4plus · 4x</span></span><span class="spacer"></span><span class="tag">排队中</span></div>
+    </div>
+    <div class="row"><span class="btn">全部取消</span><span class="hint">输出命名：<span style="font-family:ui-monospace,monospace">原名_handybar_4x_x4plus.png</span></span></div>
+  </div>
+</div>
+<div class="note"><b>标注：</b>① 队列<b>顺序逐个处理</b>（一次一张），进度条只显示当前项。② 「取消」会<b>删除该任务的半成品输出</b>。③ 输出命名规则：&lt;原名&gt;_handybar_&lt;倍率&gt;x_&lt;模型ID&gt;.&lt;扩展名&gt;。</div>
+
+<div class="cap">状态 4 · 混合结果态<small>完成 / 失败 / 已取消 / 已中断</small></div>
+<div class="frame">
+  <div class="tbar"><div class="lights"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div><div class="t">图片放大</div></div>
+  <div class="body">
+    <div class="list">
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">photo.png</span><br><span class="fmeta">photo_handybar_4x_x4plus.png</span></span><span class="spacer"></span><span class="badge b-ok">✓ 完成</span><span class="btn sm">在访达中显示</span></div>
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">scan.jpg</span><br><span class="errtxt">处理失败：图片解码错误</span></span><span class="spacer"></span><span class="badge b-err">失败</span><span class="btn sm">重试</span></div>
+      <div class="item dim"><span class="thumb">🖼</span><span><span class="fname">anime.png</span><br><span class="fmeta">用户取消，无输出</span></span><span class="spacer"></span><span class="badge b-grey">已取消</span><span class="btn sm">重试</span></div>
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">poster.tiff</span><br><span class="fmeta">上次退出时未完成</span></span><span class="spacer"></span><span class="badge b-int">已中断</span><span class="btn sm">恢复</span></div>
+    </div>
+  </div>
+</div>
+<div class="note"><b>标注：</b>① 「已中断」发生在 app 退出 / 崩溃之后；重启后<b>不自动续跑</b>，必须用户点「恢复」才继续（owner 可否决此默认）。② 「重试」同时适用于失败与已取消项；已中断项用「恢复」按钮。</div>
+
+<div class="cap">状态 5 · 超大图软警告<small>&gt; 50MP，不阻塞，仍可开始</small></div>
+<div class="frame">
+  <div class="tbar"><div class="lights"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span></div><div class="t">图片放大</div></div>
+  <div class="body">
+    <div class="warn">⚠&nbsp;<span>这张图片约 6100 万像素，处理会明显变慢。你仍然可以继续。</span></div>
+    <div class="list">
+      <div class="item"><span class="thumb">🖼</span><span><span class="fname">panorama.tiff</span><br><span class="fmeta">9728 × 6272 · 约 61MP</span></span><span class="spacer"></span><span class="tag">排队中</span></div>
+    </div>
+    <div class="row"><span class="lbl">模型</span><span class="sel">RealESRGAN x4plus ▾</span><span class="lbl">倍率</span><span class="seg"><span>2x</span><span class="on">4x</span></span></div>
+    <div class="row"><span class="btn pri">开始放大</span><span class="hint">警告不拦截，按钮保持可用</span></div>
+  </div>
+</div>
+<div class="note"><b>标注：</b>软警告为内联黄色条（非弹窗、不可勾选「不再提示」），仅提示耗时风险；点「开始放大」照常执行。</div>
+
+</body>
+</html>

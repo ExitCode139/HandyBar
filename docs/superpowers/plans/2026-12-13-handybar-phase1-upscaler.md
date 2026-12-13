@@ -362,9 +362,10 @@ public final class CoreMLEngine: ProgressReportingUpscaleEngine {
 - Consumes: Task 7 的设置项（输出目录 ⚙ 入口）；设计文档 §5.3 草图（窗口版）。
 - Produces: owner 批准的窗口交互稿 → Task 9 按稿实现。
 
-- [ ] **Step 1: 出交互稿**——visual companion 会话出稿，至少覆盖：拖入区（空态/有文件态）、文件列表（queued/running 进度条/failed 错误/cancelled/**interrupted 徽标 + 恢复按钮**）、模型选择、倍率 2x/4x、开始/取消、输出目录行（⚙ 进设置）、>50MP 软警告样式、空队列态。
-- [ ] **Step 2: owner 评审**——稿子交 owner；收集修改意见迭代直至批准。
-- [ ] **Step 3: 记录批准**——勾选并写入 progress.md（含会话号/日期）。**HARD GATE：未批准不进 Task 9。**
+- [x] **Step 1: 出交互稿**——visual companion 会话出稿，至少覆盖：拖入区（空态/有文件态）、文件列表（queued/running 进度条/failed 错误/cancelled/**interrupted 徽标 + 恢复按钮**）、模型选择、倍率 2x/4x、开始/取消、输出目录行（⚙ 进设置）、>50MP 软警告样式、空队列态。产物：`docs/design/upscale-window-v1.html`（5 帧静态评审页；空队列态并入空态，稿上标注）。
+- [x] **Step 2: owner 评审**——稿子交 owner；收集修改意见迭代直至批准。v1 一次通过，无修改意见。
+- [x] **Step 3: 记录批准**——勾选并写入 progress.md（含会话号/日期）。**HARD GATE：未批准不进 Task 9。**
+  - **批准记录**：owner 于 2026-12-13 回复「通过」批准 v1（控制器会话 `ses_d962cceaeffeW8v9Lv2dDEUJmP`）。稿上标注的可否决点（已中断不自动续跑、逐文件取消 + 全部取消、空队列并入空态、五格式输入提示）均未否决。v1 即 Task 9 实现规格。
 
 ---
 
