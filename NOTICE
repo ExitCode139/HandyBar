@@ -1,0 +1,47 @@
+HandyBar
+Copyright (c) 2026 HandyBar Contributors
+
+HandyBar is licensed under the MIT License (see the LICENSE file at the root
+of this repository).
+
+------------------------------------------------------------------------------
+
+This product bundles (and, on demand, downloads) Core ML models converted from
+Real-ESRGAN:
+
+  Real-ESRGAN
+  Copyright (c) 2021 Xintao Wang
+  BSD 3-Clause License
+  https://github.com/xinntao/Real-ESRGAN
+
+Official weight files used as conversion sources (release assets):
+
+  - RealESRGAN_x4plus.pth             (tag v0.1.0)
+  - RealESRGAN_x4plus_anime_6B.pth    (tag v0.2.2.4)
+  - realesr-general-x4v3.pth          (tag v0.2.5.0)
+
+The converted models are distributed under the same BSD 3-Clause terms:
+the above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the software; the software is provided
+"AS IS", WITHOUT WARRANTY OF ANY KIND, either express or implied.
+
+------------------------------------------------------------------------------
+
+The conversion script scripts/convert_models.py vendors minimal, load-only
+architecture definitions from:
+
+  - XPixelGroup/BasicSR — basicsr/archs/rrdbnet_arch.py
+    (RRDBNet, RRDB, ResidualDenseBlock)
+    Copyright the BasicSR contributors
+    Apache License 2.0
+    https://github.com/XPixelGroup/BasicSR/blob/master/LICENSE.txt
+
+  - xinntao/Real-ESRGAN — realesrgan/archs/srvgg_arch.py
+    (SRVGGNetCompact)
+    Copyright (c) 2021 Xintao Wang
+    BSD 3-Clause License (as above)
+
+------------------------------------------------------------------------------
+
+Conversion tooling (used at build time, not redistributed): PyTorch (BSD-3),
+coremltools (BSD-3), Apple Core ML.

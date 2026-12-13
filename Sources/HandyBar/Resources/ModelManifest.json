@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "models": [
+    {
+      "id": "x4plus",
+      "fileName": "RealESRGAN_x4plus.mlmodelc",
+      "kind": "bundled",
+      "precision": "fp32",
+      "sha256": "8aa116a8101c349fe2b38df0d5f093875a36599351337cb91e9c8e25ace2b5b1",
+      "sizeBytes": 67543858,
+      "sourceURL": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+      "license": "BSD-3"
+    },
+    {
+      "id": "anime-6b",
+      "fileName": "RealESRGAN_x4plus_anime_6B.mlmodelc",
+      "kind": "bundled",
+      "precision": "fp32",
+      "sha256": "87cd966b9fa451be3669e7a75dde4725a5875e4222cba8fa91cfdb72a7ef752a",
+      "sizeBytes": 18076551,
+      "sourceURL": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
+      "license": "BSD-3"
+    },
+    {
+      "id": "general-x4v3",
+      "fileName": "realesr-general-x4v3.mlmodelc",
+      "kind": "download",
+      "precision": "fp32",
+      "sha256": "4be3a294b5069cffc85912329f6f4b9ab4659b4814e8122065706d932dec4e6b",
+      "sizeBytes": 4927380,
+      "sourceURL": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth",
+      "license": "BSD-3"
+    }
+  ]
+}

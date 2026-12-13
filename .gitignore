@@ -17,5 +17,12 @@ __pycache__/
 # fetch_models.py skip-state (verified release zips; build cache, not source)
 .model-state/
 
+# Conversion-only virtualenv (torch + coremltools for scripts/convert_models.py)
+.venv-convert/
+
+# Converted Core ML artifacts (scripts/convert_models.py output; CI fetches
+# the release zips instead — these never ship in git)
+Sources/HandyBar/Resources/Models/
+
 # xcodegen-generated project; project.yml is the single source of truth
 HandyBar.xcodeproj/
