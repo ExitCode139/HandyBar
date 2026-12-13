@@ -3,11 +3,14 @@ import HandyBarKit
 import ServiceManagement
 import os
 
-/// Settings window (approved mockup screen 3): three groups — General
-/// (login item, menu bar icon), Updates (auto-update), About (version + MIT).
+/// Settings window (approved mockup screen 3): four groups — General
+/// (login item, menu bar icon), Upscale (output directory, default model,
+/// default scale, default output format), Updates (auto-update), About
+/// (version + MIT).
 struct SettingsView: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var updates: UpdateController
+    @State private var showDirectoryPicker = false
 
     var body: some View {
         Form {
@@ -16,6 +19,44 @@ struct SettingsView: View {
                 Toggle(LocalizedStringKey("settings.show-menu-bar-icon"), isOn: $settings.showMenuBarIcon)
             } header: {
                 Text(LocalizedStringKey("settings.general.title"))
+            }
+
+            Section {
+                HStack {
+                    Text(LocalizedStringKey("settings.upscale.output-directory"))
+                    Spacer()
+                    if let path = settings.outputDirectoryPath {
+                        Text(verbatim: path)
+                            .foregroundStyle(Color.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    } else {
+                        Text(LocalizedStringKey("settings.upscale.output-directory.next-to-input"))
+                            .foregroundStyle(Color.secondary)
+                    }
+                    Button(LocalizedStringKey("settings.upscale.choose-directory")) {
+                        showDirectoryPicker = true
+                    }
+                    Button(LocalizedStringKey("settings.upscale.clear-directory")) {
+                        settings.outputDirectoryPath = nil
+                    }
+                    .disabled(settings.outputDirectoryPath == nil)
+                }
+                Picker(LocalizedStringKey("settings.upscale.default-model"), selection: $settings.defaultModelID) {
+                    Text(LocalizedStringKey("settings.upscale.model.x4plus")).tag("x4plus")
+                    Text(LocalizedStringKey("settings.upscale.model.anime-6b")).tag("anime-6b")
+                    Text(LocalizedStringKey("settings.upscale.model.general-x4v3")).tag("general-x4v3")
+                }
+                Picker(LocalizedStringKey("settings.upscale.default-scale"), selection: $settings.defaultScale) {
+                    Text(verbatim: "2×").tag(2)
+                    Text(verbatim: "4×").tag(4)
+                }
+                Picker(LocalizedStringKey("settings.upscale.default-output-format"), selection: $settings.defaultOutputFormat) {
+                    Text(verbatim: "PNG").tag("png")
+                    Text(verbatim: "JPG").tag("jpg")
+                }
+            } header: {
+                Text(LocalizedStringKey("settings.upscale.title"))
             }
 
             Section {
@@ -41,6 +82,14 @@ struct SettingsView: View {
         .frame(width: 420)
         .onChange(of: settings.launchAtLogin) { _, newValue in
             Self.applyLaunchAtLogin(newValue)
+        }
+        .fileImporter(
+            isPresented: $showDirectoryPicker,
+            allowedContentTypes: [.directory]
+        ) { result in
+            if case .success(let url) = result {
+                settings.outputDirectoryPath = url.path
+            }
         }
     }
 

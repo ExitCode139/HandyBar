@@ -409,6 +409,193 @@
           }
         }
       }
+    },
+    "settings.upscale.choose-directory" : {
+      "comment" : "Button opening the directory picker for the output directory.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择…"
+          }
+        }
+      }
+    },
+    "settings.upscale.clear-directory" : {
+      "comment" : "Button clearing the chosen output directory (back to writing next to the input file).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除"
+          }
+        }
+      }
+    },
+    "settings.upscale.default-model" : {
+      "comment" : "Picker label for the default upscaler model.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default Model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认模型"
+          }
+        }
+      }
+    },
+    "settings.upscale.default-output-format" : {
+      "comment" : "Picker label for the default output image format.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output Format"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输出格式"
+          }
+        }
+      }
+    },
+    "settings.upscale.default-scale" : {
+      "comment" : "Picker label for the default upscale factor.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default Scale"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认倍率"
+          }
+        }
+      }
+    },
+    "settings.upscale.model.anime-6b" : {
+      "comment" : "Display name of the anime-6b model in the default-model picker.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN Anime 6B"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN 动漫 6B"
+          }
+        }
+      }
+    },
+    "settings.upscale.model.general-x4v3" : {
+      "comment" : "Display name of the general-x4v3 model in the default-model picker.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN General v3"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN 通用 v3"
+          }
+        }
+      }
+    },
+    "settings.upscale.model.x4plus" : {
+      "comment" : "Display name of the x4plus model in the default-model picker.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN x4plus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN x4plus"
+          }
+        }
+      }
+    },
+    "settings.upscale.output-directory" : {
+      "comment" : "Row label for the upscaled-output directory preference.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output Directory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输出目录"
+          }
+        }
+      }
+    },
+    "settings.upscale.output-directory.next-to-input" : {
+      "comment" : "Placeholder shown when no output directory is chosen: results are written next to the input file.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next to the input file"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写在输入文件旁边"
+          }
+        }
+      }
+    },
+    "settings.upscale.title" : {
+      "comment" : "Header of the upscaler settings section.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upscale"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -9,6 +9,10 @@ public final class SettingsStore: ObservableObject {
         static let launchAtLogin = "settings.launchAtLogin"
         static let showMenuBarIcon = "settings.showMenuBarIcon"
         static let autoUpdate = "settings.autoUpdate"
+        static let outputDirectory = "settings.outputDirectory"
+        static let defaultModel = "settings.defaultModel"
+        static let defaultScale = "settings.defaultScale"
+        static let defaultOutputFormat = "settings.defaultOutputFormat"
     }
 
     private let userDefaults: UserDefaults
@@ -28,10 +32,35 @@ public final class SettingsStore: ObservableObject {
         didSet { userDefaults.set(autoUpdate, forKey: Keys.autoUpdate) }
     }
 
+    /// Directory for upscaled output; `nil` means "write next to the input file"
+    /// (the Phase 0 behavior).
+    @Published public var outputDirectoryPath: String? {
+        didSet { userDefaults.set(outputDirectoryPath, forKey: Keys.outputDirectory) }
+    }
+
+    /// Default model identifier for the upscaler: `"x4plus"` | `"anime-6b"` | `"general-x4v3"`.
+    @Published public var defaultModelID: String {
+        didSet { userDefaults.set(defaultModelID, forKey: Keys.defaultModel) }
+    }
+
+    /// Default upscale factor offered to the user (2 or 4).
+    @Published public var defaultScale: Int {
+        didSet { userDefaults.set(defaultScale, forKey: Keys.defaultScale) }
+    }
+
+    /// Default output image format: `"png"` or `"jpg"`.
+    @Published public var defaultOutputFormat: String {
+        didSet { userDefaults.set(defaultOutputFormat, forKey: Keys.defaultOutputFormat) }
+    }
+
     public init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
         launchAtLogin = userDefaults.object(forKey: Keys.launchAtLogin) as? Bool ?? false
         showMenuBarIcon = userDefaults.object(forKey: Keys.showMenuBarIcon) as? Bool ?? true
         autoUpdate = userDefaults.object(forKey: Keys.autoUpdate) as? Bool ?? false
+        outputDirectoryPath = userDefaults.string(forKey: Keys.outputDirectory)
+        defaultModelID = userDefaults.string(forKey: Keys.defaultModel) ?? "x4plus"
+        defaultScale = userDefaults.object(forKey: Keys.defaultScale) as? Int ?? 4
+        defaultOutputFormat = userDefaults.string(forKey: Keys.defaultOutputFormat) ?? "png"
     }
 }
