@@ -153,8 +153,9 @@ struct SoftWarningBarView: View {
         )
     }
 
-    /// Positional format arguments: zh-Hans quotes the 万-count (%1$@),
-    /// en the megapixel count (%2$@).
+    /// Positional format arguments: zh-Hans quotes the 万-count (%1$lld),
+    /// en the megapixel count (%2$lld). Numeric specifiers only — passing Int
+    /// to a `%@` specifier crashes (Task 9 review Important #2).
     private var warningText: Text {
         guard let pixelCount else {
             return Text(LocalizedStringKey("upscaler.warning.large"))
@@ -163,7 +164,7 @@ struct SoftWarningBarView: View {
         let megaPixelCount = Int((Double(pixelCount) / 1_000_000).rounded())
         return Text(verbatim: String(format: NSLocalizedString(
             "upscaler.warning.megapixels",
-            comment: "Soft warning for very large images. %1$@ is the pixel count in 万 (10k) units for zh-Hans; %2$@ is the count in megapixels for en."
+            comment: "Soft warning for very large images. %1$lld is the pixel count in 万 (10k) units for zh-Hans; %2$lld is the count in megapixels for en."
         ), wanCount, megaPixelCount))
     }
 }

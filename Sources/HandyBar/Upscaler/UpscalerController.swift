@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import HandyBarKit
 import os
@@ -83,6 +84,7 @@ final class UpscalerController: ObservableObject {
     private let settings: SettingsStore
     private let fileManager: FileManager
     private let engineCache: UpscaleEngineCache
+    private var cancellables = Set<AnyCancellable>()
 
     init(queue: BatchQueue,
          modelManager: ModelManager,
@@ -111,6 +113,19 @@ final class UpscalerController: ObservableObject {
                 imageSizes[item.id] = InputImageSize(width: size.width, height: size.height)
             }
         }
+
+        // Forward the queue's change signal to this controller (Task 9 review
+        // Important #1): the window reads queue state through
+        // `upscaler.queue`, but only this controller is an @EnvironmentObject,
+        // so without this forwarding, progress ticks, state transitions
+        // (queued→running→completed/failed/cancelled/interrupted), per-row
+        // cancel, 全部取消, retry/恢复 (including the cached-engine
+        // early-return path, which mutates nothing on the controller itself),
+        // and `persistenceError` would never re-render the UI. Registered last
+        // so `self` is fully initialized before the closure captures it.
+        queue.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
     }
 
     // MARK: - Derived state for the UI

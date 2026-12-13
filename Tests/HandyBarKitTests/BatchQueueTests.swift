@@ -1,4 +1,5 @@
 import XCTest
+import Combine
 import HandyBarKit
 
 @MainActor
@@ -377,6 +378,47 @@ final class BatchQueueTests: XCTestCase {
         // cancelled items — they requeue and run like failed ones.
         queue.retry(id: first.id)
         try await pollUntil { self.item(queue, first.id)?.state == .completed }
+    }
+
+    /// Task 9 review (Important #1) precondition: the upscaler window observes
+    /// only `UpscalerController`, which forwards `queue.objectWillChange`.
+    /// This test pins the queue-side half of that contract — every mutation
+    /// path the UI depends on must signal `objectWillChange`: enqueue,
+    /// cancel, retry (including running it to completion, the path a
+    /// cached-engine retry takes), and the `persistenceError` write.
+    func test_object_will_change_signals_on_all_ui_relevant_mutations() async throws {
+        let dir = try makeTempDir()
+        let queue = successQueue(storeURL: dir.appendingPathComponent("queue.json"))
+        var signals = 0
+        let cancellable = queue.objectWillChange.sink { signals += 1 }
+        defer { cancellable.cancel() }
+
+        let first = try queue.enqueue(input: try makeInput(in: dir, "a.png"), scale: 2, modelID: "m")
+        XCTAssertGreaterThan(signals, 0, "enqueue must signal objectWillChange")
+
+        let beforeCancel = signals
+        queue.cancel(id: first.id)
+        XCTAssertEqual(item(queue, first.id)?.state, .cancelled)
+        XCTAssertGreaterThan(signals, beforeCancel, "cancel must signal objectWillChange")
+
+        let beforeRetry = signals
+        queue.retry(id: first.id)
+        try await pollUntil { self.item(queue, first.id)?.state == .completed }
+        XCTAssertEqual(item(queue, first.id)?.state, .completed)
+        XCTAssertGreaterThan(signals, beforeRetry,
+                             "retry → run → completion must signal objectWillChange")
+
+        // persistenceError writes signal too (the note renders off the queue).
+        let blocker = dir.appendingPathComponent("blocker")
+        try Data().write(to: blocker)
+        let broken = successQueue(storeURL: blocker.appendingPathComponent("queue.json"))
+        var brokenSignals = 0
+        let brokenCancellable = broken.objectWillChange.sink { brokenSignals += 1 }
+        defer { brokenCancellable.cancel() }
+        _ = try broken.enqueue(input: try makeInput(in: dir, "b.png"), scale: 2, modelID: "m")
+        XCTAssertNotNil(broken.persistenceError)
+        XCTAssertGreaterThan(brokenSignals, 0,
+                             "a failed persistence write must signal objectWillChange")
     }
 
     func test_clear_completed_removes_completed_only() async throws {

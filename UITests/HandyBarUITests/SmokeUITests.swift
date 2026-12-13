@@ -117,10 +117,13 @@ final class SmokeUITests: XCTestCase {
 
     /// Opens the MenuBarExtra panel by clicking its status item.
     ///
-    /// SwiftUI's `MenuBarExtra` offers no label-closure initializer, so an
-    /// `accessibilityIdentifier` cannot be attached to the status item itself
-    /// (carry-over #2); the item is located by its title label instead. This
-    /// lookup is the flaky part flagged in preflight and remains unverified.
+    /// The app uses MenuBarExtra's label-closure initializer (HandyBarApp's
+    /// `MenuBarLabelView`, which hosts the HANDBAR_OPEN_UPSCALER launch hook)
+    /// and pins the status item's accessibility label to "HandyBar"; an
+    /// `accessibilityIdentifier` on the label view isn't guaranteed to
+    /// propagate to the status item's AX element, so the item is still located
+    /// by its title label (carry-over #2). This lookup remains unverified in
+    /// the agent shell — owner GUI acceptance.
     private func openPanel(from app: XCUIApplication) {
         let statusItem = app.menuBars.statusItems
             .matching(NSPredicate(format: "label == 'HandyBar'"))

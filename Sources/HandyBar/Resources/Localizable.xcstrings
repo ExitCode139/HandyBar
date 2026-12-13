@@ -1125,18 +1125,18 @@
       }
     },
     "upscaler.warning.megapixels" : {
-      "comment" : "Soft warning for a >50 MP image. %1$@ is the pixel count in 万 (10k) units for zh-Hans; %2$@ is the count in megapixels for en.",
+      "comment" : "Soft warning for a >50 MP image. %1$lld is the pixel count in 万 (10k) units for zh-Hans; %2$lld is the count in megapixels for en. Numeric specifiers only — %@ with Int arguments crashes (Task 9 review Important #2).",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This image is about %2$@ MP. Processing will be noticeably slower, but you can still continue."
+            "value" : "This image is about %2$lld MP. Processing will be noticeably slower, but you can still continue."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这张图片约 %1$@ 万像素，处理会明显变慢。你仍然可以继续。"
+            "value" : "这张图片约 %1$lld 万像素，处理会明显变慢。你仍然可以继续。"
           }
         }
       }
