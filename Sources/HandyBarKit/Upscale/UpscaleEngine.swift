@@ -4,6 +4,12 @@ import Foundation
 public enum UpscaleError: Error {
     /// The input (or requested output) format could not be decoded/encoded.
     case unsupportedFormat(URL)
+    /// The requested model/variant identifier is not available.
+    case modelNotFound(String)
+    /// The upscaled result could not be written to the output URL.
+    case writeFailed(URL)
+    /// The requested upscale factor is not supported.
+    case unsupportedScale(Int)
 }
 
 /// Interface an image upscaler implements; Phase 1's Core ML engine
