@@ -596,6 +596,567 @@
           }
         }
       }
+    },
+    "upscaler.action.cancel" : {
+      "comment" : "Per-item cancel button on a running item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "upscaler.action.cancel-all" : {
+      "comment" : "Running-state button cancelling every queued/running item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel All"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部取消"
+          }
+        }
+      }
+    },
+    "upscaler.action.open-settings" : {
+      "comment" : "Tooltip/label of the gear button opening Settings.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        }
+      }
+    },
+    "upscaler.action.remove" : {
+      "comment" : "Dismiss button on a rejected (unreadable) input row.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除"
+          }
+        }
+      }
+    },
+    "upscaler.action.resolving" : {
+      "comment" : "Start button state while engine models resolve/download.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing Models…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备模型…"
+          }
+        }
+      }
+    },
+    "upscaler.action.resume" : {
+      "comment" : "Resume button for interrupted items (never auto-resumed).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "恢复"
+          }
+        }
+      }
+    },
+    "upscaler.action.retry" : {
+      "comment" : "Retry button for failed/cancelled items and rejected inputs.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retry"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重试"
+          }
+        }
+      }
+    },
+    "upscaler.action.reveal" : {
+      "comment" : "Button on completed items revealing the output file.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in Finder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达中显示"
+          }
+        }
+      }
+    },
+    "upscaler.action.start" : {
+      "comment" : "Primary button that starts the batch.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Upscaling"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始放大"
+          }
+        }
+      }
+    },
+    "upscaler.badge.cancelled" : {
+      "comment" : "Status badge for a cancelled item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
+          }
+        }
+      }
+    },
+    "upscaler.badge.completed" : {
+      "comment" : "Status badge for a completed item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ Done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "✓ 完成"
+          }
+        }
+      }
+    },
+    "upscaler.badge.failed" : {
+      "comment" : "Status badge for a failed item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失败"
+          }
+        }
+      }
+    },
+    "upscaler.badge.interrupted" : {
+      "comment" : "Status badge for an item interrupted by a previous quit.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已中断"
+          }
+        }
+      }
+    },
+    "upscaler.badge.queued" : {
+      "comment" : "Status tag for a queued item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queued"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排队中"
+          }
+        }
+      }
+    },
+    "upscaler.dropzone.hint" : {
+      "comment" : "Drop zone hint listing supported input formats.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supports PNG / JPG / HEIC / TIFF / WebP (WebP is decode-only)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "支持 PNG / JPG / HEIC / TIFF / WebP（WebP 仅可解码为输入）"
+          }
+        }
+      }
+    },
+    "upscaler.dropzone.title" : {
+      "comment" : "Empty-state drop zone headline.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag images here, or click to choose"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖拽图片到此处，或点击选择"
+          }
+        }
+      }
+    },
+    "upscaler.input.unreadable" : {
+      "comment" : "Message on an input rejected by the pre-enqueue readability check.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File missing or unreadable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件不存在或无法读取"
+          }
+        }
+      }
+    },
+    "upscaler.meta.cancelled" : {
+      "comment" : "Meta line of a cancelled item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelled by user, no output"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用户取消，无输出"
+          }
+        }
+      }
+    },
+    "upscaler.meta.failed" : {
+      "comment" : "Prefix before the engine's error text on a failed item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Failed: "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "处理失败："
+          }
+        }
+      }
+    },
+    "upscaler.meta.interrupted" : {
+      "comment" : "Meta line of an interrupted item.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not finished when the app last quit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次退出时未完成"
+          }
+        }
+      }
+    },
+    "upscaler.model.anime-6b" : {
+      "comment" : "Display name of the anime-6b model in the upscaler window picker (manifest-driven).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN Anime 6B"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN 动漫 6B"
+          }
+        }
+      }
+    },
+    "upscaler.model.general-x4v3" : {
+      "comment" : "Display name of the general-x4v3 model in the upscaler window picker (manifest-driven).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN General v3"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN 通用 v3"
+          }
+        }
+      }
+    },
+    "upscaler.model.label" : {
+      "comment" : "Label of the model picker in the upscaler window.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型"
+          }
+        }
+      }
+    },
+    "upscaler.model.x4plus" : {
+      "comment" : "Display name of the x4plus model in the upscaler window picker (manifest-driven).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN x4plus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Real-ESRGAN x4plus"
+          }
+        }
+      }
+    },
+    "upscaler.note.persistence-failed" : {
+      "comment" : "Inline note when the queue's JSON state cannot be written to disk.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queue state could not be saved — the queue may be lost after restarting."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "队列状态无法保存，重启后队列可能丢失。"
+          }
+        }
+      }
+    },
+    "upscaler.output.label" : {
+      "comment" : "Label of the output-directory row in the upscaler window.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输出"
+          }
+        }
+      }
+    },
+    "upscaler.output.naming" : {
+      "comment" : "Naming-convention hint shown in the running state.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output naming: original_name_handybar_4x_x4plus.png"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输出命名：原名_handybar_4x_x4plus.png"
+          }
+        }
+      }
+    },
+    "upscaler.output.next-to-input" : {
+      "comment" : "Output-directory row value when no custom directory is set.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same folder as the original (default)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "与原图同目录（默认）"
+          }
+        }
+      }
+    },
+    "upscaler.queue.count" : {
+      "comment" : "Hint next to the Start button. %lld is the number of queued files.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In queue: %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个文件"
+          }
+        }
+      }
+    },
+    "upscaler.scale.label" : {
+      "comment" : "Label of the scale segmented control in the upscaler window.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scale"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "倍率"
+          }
+        }
+      }
+    },
+    "upscaler.warning.large" : {
+      "comment" : "Soft warning fallback when the pixel count is unknown.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One or more images are very large (over 50 MP). Processing will be noticeably slower, but you can still continue."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有一张或多张图片超过 5000 万像素，处理会明显变慢。你仍然可以继续。"
+          }
+        }
+      }
+    },
+    "upscaler.warning.megapixels" : {
+      "comment" : "Soft warning for a >50 MP image. %1$@ is the pixel count in 万 (10k) units for zh-Hans; %2$@ is the count in megapixels for en.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This image is about %2$@ MP. Processing will be noticeably slower, but you can still continue."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这张图片约 %1$@ 万像素，处理会明显变慢。你仍然可以继续。"
+          }
+        }
+      }
+    },
+    "window.upscaler.title" : {
+      "comment" : "Title of the standalone upscaler window.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image Upscaler"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片放大"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

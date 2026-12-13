@@ -1,8 +1,10 @@
 import XCTest
 
-/// Phase 0 UI smoke: launch the shell, open the MenuBarExtra panel, and assert
-/// the v1 anchor row plus the planned-module roadmap tags render (approved
-/// mockup, screen 1). Also verifies the footer 「设置…」 row opens Settings.
+/// Phase 0 UI smoke + Task 9 launch-hook case: launch the shell, open the
+/// MenuBarExtra panel, and assert the v1 anchor row plus the planned-module
+/// roadmap tags render (approved mockup, screen 1). Also verifies the footer
+/// 「设置…」 row opens Settings, and that `HANDBAR_OPEN_UPSCALER=1` opens the
+/// standalone upscaler window at launch.
 ///
 /// NOTE (task-6 carry-over #1/#2/#3): this suite could NOT be executed in the
 /// build environment — macOS refused to launch the XCUITest runner
@@ -73,6 +75,33 @@ final class SmokeUITests: XCTestCase {
             waitAnyExistence(of: [launchAtLogin, launchAtLoginZh, general, generalZh], timeout: 10),
             "Settings window did not open from the footer row"
         )
+    }
+
+    // MARK: - Upscaler window launch hook (Task 9)
+
+    /// `HANDBAR_OPEN_UPSCALER=1` must open the standalone upscaler window at
+    /// launch (and front it — LSUIElement apps don't come to the front on
+    /// their own). Bypasses the "XCUITest can't click the menu bar status
+    /// item" limitation for the panel-driven flow.
+    func test_launch_hook_opens_upscaler_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_UPSCALER"] = "1"
+        app.launch()
+
+        // Empty-state drop zone is the upscaler window's signature element.
+        let dropZone = app.staticTexts["Drag images here, or click to choose"]
+        let dropZoneZh = app.staticTexts["拖拽图片到此处，或点击选择"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [dropZone, dropZoneZh], timeout: 15),
+            "upscaler window did not open via HANDBAR_OPEN_UPSCALER=1"
+        )
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Image Upscaler' OR title == '图片放大'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "upscaler window title missing")
     }
 
     // MARK: - Helpers

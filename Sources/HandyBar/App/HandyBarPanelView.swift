@@ -5,6 +5,7 @@ import HandyBarKit
 /// Main panel: available modules pinned at the top (v1 anchor), then planned
 /// modules grouped by category, grayed out with a trailing `Phase N` tag.
 struct HandyBarPanelView: View {
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @EnvironmentObject private var updates: UpdateController
 
@@ -13,12 +14,12 @@ struct HandyBarPanelView: View {
     var body: some View {
         List {
             ForEach(pinnedModules, id: \.id) { module in
-                ModuleRowView(module: module)
+                ModuleRowView(module: module, onTap: onTap(for: module))
             }
             ForEach(plannedGroups, id: \.category) { group in
                 Section {
                     ForEach(group.modules, id: \.id) { module in
-                        ModuleRowView(module: module)
+                        ModuleRowView(module: module, onTap: onTap(for: module))
                     }
                 } header: {
                     Text(LocalizedStringKey(Self.categoryTitleKey(group.category)))
@@ -86,12 +87,32 @@ struct HandyBarPanelView: View {
     private static func categoryTitleKey(_ category: ModuleCategory) -> String {
         "category.\(category.rawValue).title"
     }
+
+    // MARK: - Module tap routing (Task 9)
+
+    private static let upscalerModuleID = "image-upscaler"
+    private static let upscalerWindowID = "upscaler"
+
+    /// Tap action for available module rows: the v1 anchor (image-upscaler)
+    /// opens the upscaler window and fronts it (LSUIElement apps don't come
+    /// to the front on their own). Everything else taps to nothing.
+    private func onTap(for module: ToolModule) -> (() -> Void)? {
+        guard module.id == Self.upscalerModuleID,
+              module.availability == .available else { return nil }
+        return {
+            openWindow(id: Self.upscalerWindowID)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
 }
 
 /// One module row: localized title; planned rows are grayed/disabled with a
-/// trailing `Phase N` tag (approved mockup, screen 1).
+/// trailing `Phase N` tag (approved mockup, screen 1). Available rows can
+/// carry a tap action (Task 9: opens the upscaler window); planned rows stay
+/// disabled and ignore it.
 struct ModuleRowView: View {
     let module: ToolModule
+    var onTap: (() -> Void)? = nil
 
     private var isPlanned: Bool { module.availability == .planned }
 
@@ -107,6 +128,11 @@ struct ModuleRowView: View {
             }
         }
         .disabled(isPlanned)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            guard !isPlanned else { return }
+            onTap?()
+        }
     }
 
     private static let phaseTagFormat = NSLocalizedString(
