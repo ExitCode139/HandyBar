@@ -32,7 +32,13 @@ public final class CoreMLEngine: ProgressReportingUpscaleEngine, @unchecked Send
 
     private let model: MLModel
 
-    public init(modelURL: URL, compute: MLComputeUnits = .cpuAndNeuralEngine) throws {
+    /// Default compute: CPU + GPU. The shipped models are fp32, which the ANE
+    /// cannot run — `.cpuAndNeuralEngine` therefore meant CPU-only and was
+    /// ~14× slower than the GPU path (owner-machine benchmark 2026-12-13:
+    /// 27.1 s → 1.92 s per 512² fp32 tile). `.cpuAndGPU` keeps routing
+    /// deterministic; because GPU fp32 kernels differ from CPU at the
+    /// epsilon level, the parity/E2E PSNR gates re-verify output fidelity.
+    public init(modelURL: URL, compute: MLComputeUnits = .cpuAndGPU) throws {
         let configuration = MLModelConfiguration()
         configuration.computeUnits = compute
         self.model = try MLModel(contentsOf: modelURL, configuration: configuration)

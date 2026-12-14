@@ -82,14 +82,14 @@ final class CoreMLPerfTests: XCTestCase {
             return
         }
         let configuration = MLModelConfiguration()
-        configuration.computeUnits = .cpuAndNeuralEngine // same units the engine ships with
+        configuration.computeUnits = .cpuAndGPU // same units the engine ships with
         let model = try MLModel(contentsOf: modelURL, configuration: configuration)
         let input = try Self.syntheticTileInput()
         let box = TimingBox()
 
-        // Warmup outside the measured region: the first prediction compiles the
-        // ANE program; that cost belongs to neither the baseline nor a
-        // regression signal.
+        // Warmup outside the measured region: the first prediction compiles
+        // the model program (GPU kernels under `.cpuAndGPU`); that cost
+        // belongs to neither the baseline nor a regression signal.
         do {
             let provider = try MLDictionaryFeatureProvider(dictionary: ["tile": input])
             _ = try autoreleasepool { try model.prediction(from: provider) }
@@ -127,14 +127,14 @@ final class CoreMLPerfTests: XCTestCase {
             XCTFail("Fixtures/perf-baseline.json: \(error)") // fail before `measure` (see sibling test)
             return
         }
-        let engine = try CoreMLEngine(modelURL: modelURL) // default .cpuAndNeuralEngine
+        let engine = try CoreMLEngine(modelURL: modelURL) // default .cpuAndGPU
         let dir = try makeTempDir()
         let inputURL = try Self.writeSyntheticPNG(side: Self.fixtureSide,
                                                   into: dir, named: "fixture_512.png")
         let outputURL = dir.appendingPathComponent("whole_512_4x.png")
         let box = TimingBox()
 
-        // Warmup (unmeasured): ANE compile + full-pipeline sanity before timing.
+        // Warmup (unmeasured): program compile + full-pipeline sanity before timing.
         runUpscaleSynchronously(engine: engine, input: inputURL, output: outputURL, errors: box)
         XCTAssertTrue(box.errorList.isEmpty, "warmup upscale failed: \(box.errorList)")
 

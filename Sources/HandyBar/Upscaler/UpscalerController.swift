@@ -126,6 +126,20 @@ final class UpscalerController: ObservableObject {
         queue.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
+
+        // Terminal rows leave the queue immediately (owner ruling
+        // 2026-12-13); drop their header-probe metadata with them so
+        // `imageSizes` can't grow without bound across a long session.
+        queue.$items
+            .sink { [weak self] items in
+                guard let self else { return }
+                let live = Set(items.map(\.id))
+                let pruned = self.imageSizes.filter { live.contains($0.key) }
+                if pruned.count != self.imageSizes.count {
+                    self.imageSizes = pruned
+                }
+            }
+            .store(in: &cancellables)
     }
 
     // MARK: - Derived state for the UI
@@ -216,10 +230,12 @@ final class UpscalerController: ObservableObject {
         }
     }
 
-    /// Retry (failed/cancelled) or resume (interrupted): makes sure the item's
+    /// Retry (cancelled) or resume (interrupted): makes sure the item's
     /// engine is available first, then requeues. Interrupted items never
     /// auto-run — only this path (or a fresh Start of a requeued item) moves
-    /// them forward (owner ruling, mockup frame 4 annotation ①).
+    /// them forward (owner ruling, mockup frame 4 annotation ①). Failed items
+    /// no longer sit in the queue (they leave it on failure, owner ruling
+    /// 2026-12-13) — redoing failed work means dropping the file again.
     func retry(id: UUID) async {
         guard let item = queue.items.first(where: { $0.id == id }) else { return }
         await ensureEngines(for: [item.modelID])
@@ -248,7 +264,7 @@ final class UpscalerController: ObservableObject {
             do {
                 let url = try await modelManager.modelURL(for: modelID)
                 let engine = try await Task.detached(priority: .userInitiated) {
-                    try CoreMLEngine(modelURL: url, compute: .cpuAndNeuralEngine)
+                    try CoreMLEngine(modelURL: url, compute: .cpuAndGPU)
                 }.value
                 engineCache.store(engine, for: modelID)
             } catch {
@@ -263,7 +279,7 @@ final class UpscalerController: ObservableObject {
     /// Wires the live app graph (Task 9 Step 1): manifest decoded from the
     /// app bundle, bundled models located via `Bundle.main.url(forResource:
     /// withExtension: "mlmodelc")`, download cache + queue store under
-    /// Application Support, and `CoreMLEngine` at `.cpuAndNeuralEngine`
+    /// Application Support, and `CoreMLEngine` at `.cpuAndGPU`
     /// cached per model ID.
     static func live(settings: SettingsStore) -> UpscalerController {
         let modelManager = ModelManager(

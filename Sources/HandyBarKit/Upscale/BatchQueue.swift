@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import os
 
 /// Lifecycle state of a queued upscale job.
 public enum QueueItemState: String, Codable, Sendable {
@@ -32,6 +33,13 @@ public struct QueueItem: Codable, Sendable, Equatable, Identifiable {
 /// at most `maxConcurrent` jobs at a time, per-item failure isolation,
 /// cooperative cancellation, and JSON persistence of every state change.
 ///
+/// Finished rows are not history (owner ruling 2026-12-13): `completed` and
+/// `failed` items leave the queue the moment they reach a terminal state —
+/// completed output is already on disk, and failed work is redone by dropping
+/// the file again. `cancelled`/`interrupted` rows stay (retryable limbo per
+/// the approved mockup, frame 4), and loads strip terminal rows left behind
+/// by older builds.
+///
 /// Main-actor isolated: all mutations happen on the main thread, so SwiftUI
 /// can observe `items` directly. Engine work itself runs off-main inside the
 /// engine's async method.
@@ -51,6 +59,10 @@ public final class BatchQueue: ObservableObject {
     private let fileManager: FileManager
     private let pixelSizeProvider: (URL) -> (width: Int, height: Int)?
     private var tasks: [UUID: Task<Void, Never>] = [:]
+
+    /// Terminal rows leave the queue immediately (see class doc), so failures
+    /// are no longer observable via `items` — this log is the debug trail.
+    private static let logger = Logger(subsystem: "com.exitcode139.handybar", category: "Upscaler")
 
     /// - Parameter engineFactory: Builds the engine for a model ID; a throwing
     ///   factory fails just that item, not the queue.
@@ -118,10 +130,13 @@ public final class BatchQueue: ObservableObject {
         }
     }
 
-    /// Moves a `failed`, `cancelled`, or `interrupted` item back to `queued`
-    /// and resumes processing. No-op for any other state. (Cancelled items are
-    /// retryable per the owner-approved interaction spec — mockup frame 4,
-    /// annotation ②.)
+    /// Moves a `cancelled` or `interrupted` item back to `queued` and resumes
+    /// processing. No-op for any other state. (Cancelled items are retryable
+    /// per the owner-approved interaction spec — mockup frame 4, annotation
+    /// ②. Failed items no longer sit in the queue — they leave it on failure,
+    /// owner ruling 2026-12-13 — so redoing failed work means dropping the
+    /// file again; the `.failed` case in the guard below is kept only as a
+    /// defensive no-op.)
     public func retry(id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         guard items[index].state == .failed || items[index].state == .cancelled
@@ -131,12 +146,6 @@ public final class BatchQueue: ObservableObject {
         items[index].errorMessage = nil
         persist()
         promoteQueued()
-    }
-
-    /// Drops `completed` items; failed/cancelled/interrupted items stay.
-    public func clearCompleted() {
-        items.removeAll(where: { $0.state == .completed })
-        persist()
     }
 
     // MARK: - State machine
@@ -164,6 +173,8 @@ public final class BatchQueue: ObservableObject {
                 $0.state = .failed
                 $0.errorMessage = String(describing: UpscaleError.writeFailed(item.outputURL))
             }
+            Self.logger.error("Output directory unwritable — item failed and left the queue: \(item.outputURL.path, privacy: .public)")
+            removeTerminalItems()
             return
         }
 
@@ -175,6 +186,8 @@ public final class BatchQueue: ObservableObject {
                 $0.state = .failed
                 $0.errorMessage = "engine unavailable: \(error)"
             }
+            Self.logger.error("Engine unavailable — item failed and left the queue: \(error.localizedDescription, privacy: .public)")
+            removeTerminalItems()
             return
         }
 
@@ -196,6 +209,7 @@ public final class BatchQueue: ObservableObject {
                     $0.progress = 1
                     $0.errorMessage = nil
                 }
+                removeTerminalItems()
             } catch is CancellationError {
                 // A cancelled item leaves no partial output behind and never
                 // blocks the queue.
@@ -209,6 +223,8 @@ public final class BatchQueue: ObservableObject {
                     $0.state = .failed
                     $0.errorMessage = String(describing: error)
                 }
+                Self.logger.error("Upscale failed — item left the queue: \(item.inputURL.lastPathComponent, privacy: .public): \(String(describing: error), privacy: .public)")
+                removeTerminalItems()
             }
             tasks[id] = nil
             promoteQueued()
@@ -225,6 +241,16 @@ public final class BatchQueue: ObservableObject {
     private func mutate(_ id: UUID, _ body: (inout QueueItem) -> Void) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         body(&items[index])
+        persist()
+    }
+
+    /// Removes `completed`/`failed` rows (owner ruling 2026-12-13) and
+    /// persists. Called right after every terminal transition so the list
+    /// only ever shows active work plus retryable limbo (cancelled/interrupted).
+    private func removeTerminalItems() {
+        let survivors = items.filter { $0.state != .completed && $0.state != .failed }
+        guard survivors.count != items.count else { return }
+        items = survivors
         persist()
     }
 
@@ -269,6 +295,10 @@ public final class BatchQueue: ObservableObject {
               var decoded = try? JSONDecoder().decode([QueueItem].self, from: data) else {
             return []
         }
+        // Legacy cleanup (owner ruling 2026-12-13): terminal rows are no
+        // longer persisted — strip completed/failed entries left by older
+        // builds so existing stores don't resurrect history on reload.
+        decoded.removeAll { $0.state == .completed || $0.state == .failed }
         for index in decoded.indices where decoded[index].state == .running {
             decoded[index].state = .interrupted
         }

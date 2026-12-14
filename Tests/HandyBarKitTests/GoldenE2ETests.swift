@@ -118,7 +118,13 @@ final class GoldenE2ETests: XCTestCase {
         let item = try queue.enqueue(input: input, scale: 4, modelID: "x4plus")
 
         queue.start()
-        try await pollUntil { self.item(of: item.id, in: queue)?.state == .completed }
+        // Completed rows leave the queue immediately (owner ruling
+        // 2026-12-13) — the row's disappearance plus its output file on disk
+        // are the completion signal.
+        try await pollUntil {
+            self.item(of: item.id, in: queue) == nil
+                && FileManager.default.fileExists(atPath: item.outputURL.path)
+        }
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: item.outputURL.path),
                       "completed item must have written its output")
@@ -143,10 +149,9 @@ final class GoldenE2ETests: XCTestCase {
         let item2 = try queue.enqueue(input: second, scale: 4, modelID: "x4plus")
 
         queue.start()
-        try await pollUntil {
-            self.item(of: item1.id, in: queue)?.state == .completed
-                && self.item(of: item2.id, in: queue)?.state == .completed
-        }
+        // Both rows complete and leave the queue (terminal rows are removed
+        // immediately, owner ruling 2026-12-13).
+        try await pollUntil { queue.items.isEmpty }
 
         for item in [item1, item2] {
             XCTAssertTrue(FileManager.default.fileExists(atPath: item.outputURL.path))
@@ -191,10 +196,13 @@ final class GoldenE2ETests: XCTestCase {
         let reloaded = makeQueue(storeURL: store, modelURL: modelURL)
         XCTAssertEqual(self.item(of: item.id, in: reloaded)?.state, .interrupted)
 
-        // Let the original run finish naturally (single tile), then retry.
-        try await pollUntil { self.item(of: item.id, in: first)?.state == .completed }
+        // Let the original run finish naturally (single tile): the row
+        // completes and leaves `first`'s list. The `reloaded` copy (still
+        // interrupted in its own memory) retries the item, which runs to
+        // completion and leaves that list too.
+        try await pollUntil { self.item(of: item.id, in: first) == nil }
         reloaded.retry(id: item.id)
-        try await pollUntil { self.item(of: item.id, in: reloaded)?.state == .completed }
+        try await pollUntil { self.item(of: item.id, in: reloaded) == nil }
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: item.outputURL.path),
                       "retried item must produce its output")

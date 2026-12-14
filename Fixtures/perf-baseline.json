@@ -1,24 +1,24 @@
 {
   "schemaVersion": 1,
-  "recordedAt": "2026-12-13T23:36:00Z",
+  "recordedAt": "2026-12-14T05:43:13Z",
   "machine": "Apple M2 Max (Mac14,5, 12-core, 64GB)",
   "macOS": "15.8.3 (24H241)",
-  "computeUnits": "cpuAndNeuralEngine",
+  "computeUnits": "cpuAndGPU",
   "modelID": "x4plus",
   "modelFileName": "RealESRGAN_x4plus.mlmodelc",
   "fixture": "512×512 in-code synthetic image (deterministic sine pattern, RGBA8; license-clean — no third-party assets)",
   "toleranceMultiplier": 1.25,
-  "methodology": "Recorded on the owner machine in record mode (Fixtures/perf-record.flag). XCTest measure with XCTMeasureOptions.iterationCount=2 → 3 timed invocations; one additional unmeasured warmup run precedes measurement so the ANE program compile is excluded and every recorded sample is steady-state. per-tile = one [1,3,512,512] fp32 MLModel prediction (the dominant per-tile cost; CoreMLEngine.renderTile wraps exactly this). whole-image = the full CoreMLEngine.upscale pipeline: decode → single padded tile → predict → merge → 2048×2048 PNG encode. Model = RealESRGAN_x4plus.mlmodelc (fp32), computeUnits = .cpuAndNeuralEngine (fp32 cannot use the ANE, so this is the CPU/GPU path — the shipped configuration). Gate: a gated run's measured average must stay under averageMS × toleranceMultiplier (the 「X 裁决值」, plan Task 10 Step 3). The baseline is bound to this hardware; CI runs the perf class warn-only (runner hardware differs).",
+  "methodology": "Recorded on the owner machine in record mode (Fixtures/perf-record.flag). XCTest measure with XCTMeasureOptions.iterationCount=2 → 3 timed invocations; one additional unmeasured warmup run precedes measurement so the first-run program compile is excluded and every recorded sample is steady-state. per-tile = one [1,3,512,512] fp32 MLModel prediction (the dominant per-tile cost; CoreMLEngine.renderTile wraps exactly this). whole-image = the full CoreMLEngine.upscale pipeline: decode → single padded tile → predict → merge → 2048×2048 PNG encode. Model = RealESRGAN_x4plus.mlmodelc (fp32), computeUnits = .cpuAndGPU — the shipped configuration since 2026-12-14: the fp32 models cannot use the ANE, so the previous .cpuAndNeuralEngine baseline was CPU-only (~13× slower per tile); the GPU switch re-verified the parity/E2E PSNR gates (x4plus 84.2 dB, anime-6b 92.6 dB, both ≥ 45 dB). Gate: a gated run's measured average must stay under averageMS × toleranceMultiplier (the 「X 裁决值」, plan Task 10 Step 3). The baseline is bound to this hardware; CI runs the perf class warn-only (runner hardware differs).",
   "perTilePrediction512": {
     "iterations": 3,
-    "averageMS": 20009.42,
-    "bestMS": 19951.48,
-    "worstMS": 20075.64
+    "averageMS": 1072.38,
+    "bestMS": 878.08,
+    "worstMS": 1235.78
   },
   "wholeImage512x4": {
     "iterations": 3,
-    "averageMS": 34376.43,
-    "bestMS": 34354.41,
-    "worstMS": 34404.73
+    "averageMS": 8199.89,
+    "bestMS": 8192.70,
+    "worstMS": 8211.14
   }
 }
