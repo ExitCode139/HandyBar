@@ -22,9 +22,16 @@ import UniformTypeIdentifiers
 ///
 /// Scale handling: 4 is native; 2 upscales 4x (tiles planned at 4x) and then
 /// Lanczos-downsamples the merged canvas by 0.5; any other factor throws
-/// `.unsupportedScale`. Known memory constraint (plan §scaling): the
-/// intermediate 4x canvas costs input pixels × 16 bytes (~800 MB at 50 MP),
-/// covered by the queue's soft warning above that size.
+/// `.unsupportedScale`. Memory profile (verified against `TileProcessor.process`,
+/// corrected 2026-12-14 — an earlier note here undercounted ~24×): the 4x
+/// blend keeps ~24 bytes per canvas pixel live at once — weightSum (4) +
+/// channelSum (16) + output canvas (4) — and the canvas is 16× the input
+/// pixels at 4x, so ≈384 B/input pixel (≈388 including the decoded source):
+/// ~4.7 GB at 12 MP, ~9.3 GB at 24 MP, ~19.4 GB at 50 MP. The queue's soft
+/// warning only fires above 50 MP (`UpscaleLimits`), so typical
+/// below-threshold inputs (a 24 MP phone photo ≈9.3 GB) can exhaust RAM on
+/// low-memory machines — a known Phase 1 limitation (recorded in the Phase 1
+/// spec §6); the streaming/per-tile blend that removes it is Phase 2 backlog.
 public final class CoreMLEngine: ProgressReportingUpscaleEngine, @unchecked Sendable {
     /// The converted models are fixed at 512×512 input / 4x output.
     static let modelSide = 512

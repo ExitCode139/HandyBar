@@ -115,6 +115,7 @@ Phase 0（菜单栏壳 + 模块系统 + 设置 + Sparkle 骨架 + CI/测试骨�
 ## 6. 阈值与参数（builder 实测调优，测试钉死行为）
 
 - Tiling：tile 512，overlap/pad 16–32px，反射填充，线性混合权重（主规格 §5.3 明示参数留给 builder）。
+- 内存剖面（final whole-branch review 注 2026-12-14，修正）：`TileProcessor.process` 的全画布线性混合三块分配同时存活——weightSum（4 B/canvas px）+ channelSum（16 B）+ 输出画布（4 B）= ~24 B/canvas px；4x 画布 = 16× 输入像素 → **~384 B/输入像素**（含源图 4 B ≈ 388）：12 MP ≈ 4.7 GB、24 MP ≈ 9.3 GB、50 MP ≈ 19.4 GB。>50MP 软警告（`UpscaleLimits`）只覆盖超大图——**阈值以下的典型输入（如 24 MP 手机照片 ≈ 9.3 GB）在低内存机器上可能无警告地 swap 耗尽或被内存击杀**。记录为 Phase 1 已知限制（owner 机 64 GB 内存不受影响）；流式/逐 tile 混合的结构性修复列入 Phase 2 backlog（入场券 = 本节数字）；50MP 阈值本身可再议（owner 决策项）。
 - Parity：PSNR ≥ 45dB（fp32 对照）或 SSIM ≥ 0.98（fp16）——主规格 §6.1 已定，精确判定方式（逐 tile/整图/seam）builder 定。
 - 性能基线：Phase 1 收口时记录每 tile/整图耗时基准；后续 CI 对比，超基线 X% 警告（X 在实施计划中定）。
 - 队列并发度：默认值 builder 定（建议 1–2，ANE 单实例场景）。
