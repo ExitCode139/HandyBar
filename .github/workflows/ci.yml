@@ -6,6 +6,13 @@ on:
     - cron: "23 5 * * *" # nightly perf benchmark (trend data only, warn-only)
   workflow_dispatch:
 
+# Rapid successive pushes to the same ref cancel the in-flight run (queue
+# time matters more than run history here); nightly schedule runs are never
+# cancelled by a concurrent push.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
 env:
   MODEL_TAG: models-v1
   MODEL_MANIFEST: Sources/HandyBar/Resources/ModelManifest.json
@@ -35,11 +42,15 @@ jobs:
       - run: brew install xcodegen
       - run: xcodegen generate
       - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar build CODE_SIGNING_ALLOWED=NO
-      # CoreMLPerfTests gate against the owner-machine baseline
-      # (Fixtures/perf-baseline.json); runner hardware differs, so they are
-      # excluded from this blocking suite and run only in the warn-only
-      # nightly-perf job below.
-      - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests -skip-testing:HandyBarKitTests/CoreMLPerfTests CODE_SIGNING_ALLOWED=NO
+      # This blocking suite runs the model-independent tests. Division of
+      # labour (controller ruling 2026-12-14): the model-heavy classes belong
+      # to the dedicated blocking jobs — parity-e2e below runs
+      # CoreMLEngineParityTests + GoldenE2ETests (same runner OS, same
+      # fetched models, so running them here too would be duplicate cost),
+      # and CoreMLPerfTests gate against the owner-machine baseline
+      # (Fixtures/perf-baseline.json) which runner hardware does not match,
+      # so they run only in the warn-only nightly-perf job.
+      - run: xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests -skip-testing:HandyBarKitTests/CoreMLPerfTests -skip-testing:HandyBarKitTests/CoreMLEngineParityTests -skip-testing:HandyBarKitTests/GoldenE2ETests CODE_SIGNING_ALLOWED=NO
       - run: python3 -m unittest discover -s Tests/Scripts
       - run: python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings
       - run: python3 scripts/make-fixtures.py "$RUNNER_TEMP/fixtures" && cmp Fixtures/gradient_64.png "$RUNNER_TEMP/fixtures/gradient_64.png"

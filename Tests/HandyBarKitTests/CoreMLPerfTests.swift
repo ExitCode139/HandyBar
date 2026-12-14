@@ -221,13 +221,22 @@ final class CoreMLPerfTests: XCTestCase {
 
     /// Loads + validates the baseline for a gated run. Returns nil in record
     /// mode (no gate). Throws `BaselineConfigError` when the baseline file is
-    /// missing or its tolerance drifted, so the caller can XCTFail + return
-    /// early (before `measure`).
+    /// missing, its tolerance drifted, or it was recorded for a different
+    /// model/compute configuration, so the caller can XCTFail + return early
+    /// (before `measure`). The identity guards keep the gate honest: a
+    /// baseline recorded under another configuration must never silently
+    /// gate this one (review 2026-12-14, Minor #2).
     private static func loadValidatedBaseline(recordMode: Bool) throws -> PerfBaseline? {
         guard !recordMode else { return nil }
         let loaded = try loadBaseline()
         guard abs(loaded.toleranceMultiplier - toleranceMultiplier) < 0.0001 else {
             throw BaselineConfigError("toleranceMultiplier \(loaded.toleranceMultiplier) drifted from the code constant \(toleranceMultiplier) (the gate may only be changed in code)")
+        }
+        guard loaded.modelFileName == modelFileName else {
+            throw BaselineConfigError("baseline recorded for model \(loaded.modelFileName), but this class gates \(modelFileName) — re-record the baseline (Fixtures/perf-record.flag)")
+        }
+        guard loaded.computeUnits == "cpuAndGPU" else { // mirrors MLComputeUnits.cpuAndGPU — the configuration the gated tests run with (shipped since 2026-12-14)
+            throw BaselineConfigError("baseline recorded with computeUnits \(loaded.computeUnits), but the gated tests run .cpuAndGPU (the shipped configuration) — re-record the baseline")
         }
         return loaded
     }

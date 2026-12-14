@@ -40,7 +40,7 @@
 - macOS 14 (Sonoma)+，Apple Silicon（M1–M5），Swift 6
 - 分发：Developer ID + notarization + Sparkle 自动更新；公开 GitHub 仓库
 - **HandyBar 自身许可：MIT**（提案，owner 未明确反对；引擎零 AGPL 接触后/MIT 是合法且社区友好的选择）
-- Core ML 推理：fp16 ML Program，固定 tile 输入；计算单元 `.cpuAndNeuralEngine`，不可用时自动回退 `.cpuAndGPU`/`.cpuOnly`（CI 环境无 ANE 时也能跑）
+- Core ML 推理：fp16 ML Program，固定 tile 输入；计算单元 `.cpuAndNeuralEngine`，不可用时自动回退 `.cpuAndGPU`/`.cpuOnly`（CI 环境无 ANE 时也能跑）〔更新 2026-12-14：Phase 1 实际落地为 fp32 模型（fp16 未达 parity 门槛，owner 裁决）+ `.cpuAndGPU` 出厂配置——fp32 无法用 ANE，见 Phase 1 规格后注〕
 - 模型来源：仅 xinntao/Real-ESRGAN 官方发布权重（BSD-3），由本仓库转换脚本自行转换 Core ML；**不使用 upscayl-ncnn 的任何发布产物**
 
 ## 4. 方案选择（Approaches）
@@ -104,7 +104,7 @@ protocol ToolModule {
 - `UpscaleEngine`：加载编译后的 ML Program，`predict` 封装（autoreleasepool、Float16 输出缓冲复用）
 - `TileProcessor`：大图分 tile（512 + 边缘 pad/反射填充，参考公开实践：固定 tile 输入 + overlap 混合；具体参数留给 builder 实测调优）
 - `ModelManager`：内置默认模型 + 按需下载其余模型（从**自有** GitHub Releases 下载，带 SHA-256 校验）；模型清单与许可元数据随包
-- `BatchQueue`：持久化队列（Application Support JSON），重启可恢复；并发度可控；单任务失败不阻塞队列
+- `BatchQueue`：持久化队列（Application Support JSON），重启可恢复；并发度可控；单任务失败不阻塞队列〔更新 2026-12-14：重启仅恢复 `queued` 行——队列只承载 active work，终态行即时出队（owner 裁决，见 Phase 1 规格后注）〕
 - 输出命名：`<原名>_handybar_<倍率>x_<模型>.<格式>`（避免与 Upscayl 命名混淆；前缀为占位，随最终产品名统一），格式默认 png，可选 jpg/webp
 
 **v1 模型集（全部 BSD-3 官方权重，自行转换）**

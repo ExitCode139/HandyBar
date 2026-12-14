@@ -15,8 +15,8 @@ Phase 0（菜单栏壳 + 模块系统 + 设置 + Sparkle 骨架 + CI/测试骨�
 1. **模型转换管线**：`Scripts/convert_models.py`（torch MPS + coremltools）把官方 RealESRGAN `.pth` 转为 fp16 ML Program（固定 tile 输入）；产物发布到 HandyBar 仓库自有 GitHub Releases。
 2. **Parity oracle**：转换后立即与 PyTorch 参考输出比对（PSNR/SSIM），不达标即失败；脚本入库、可重复运行。
 3. **TileProcessor**：大图分 tile（512 + overlap 混合），接缝检查测试钉死行为（TDD）。
-4. **CoreMLEngine**：真实 `UpscaleEngine` 实现；`.cpuAndNeuralEngine` 计算单元 + CPU 回退；协作式取消；进度上报 seam；autoreleasepool/缓冲复用（主规格 §5.3）。
-5. **BatchQueue**：持久化队列（Application Support JSON），重启可恢复；并发度可控；单任务失败不阻塞队列；可取消（TDD）。
+4. **CoreMLEngine**：真实 `UpscaleEngine` 实现；`.cpuAndNeuralEngine` 计算单元 + CPU 回退；协作式取消；进度上报 seam；autoreleasepool/缓冲复用（主规格 §5.3）。〔更新 2026-12-14：实际捆绑三模型均为 fp32（fp16 未达 SSIM ≥ 0.98 parity 门槛，owner 裁决）；fp32 无法用 ANE，`.cpuAndNeuralEngine` 退化为纯 CPU（慢 ~13×），出厂配置改 `.cpuAndGPU`，parity 重验通过（阈值不变）〕
+5. **BatchQueue**：持久化队列（Application Support JSON），重启可恢复；并发度可控；单任务失败不阻塞队列；可取消（TDD）。〔更新 2026-12-14（owner 裁决）：「重启可恢复」收窄为仅 `queued` 行——队列只承载 active work（queued/running），终态行（completed/failed/cancelled/interrupted）离开 active 态即出队，重启不复活任何历史〕
 6. **ModelManager**：捆绑模型（x4plus fp16 ~33MB、anime_6B ~9MB）+ 按需下载（realesr-general-x4v3 ~2.4MB，首次使用时从自有 Releases 下载，SHA-256 校验）。
 7. **Upscaler 独立窗口 UI**（形态 A，见 §4）；按主规格 §5.6「交互稿先行」：先出可评审交互稿，owner 批准后才写 UI 代码。
 8. **输出**：png/jpg；命名 `<原名>_handybar_<倍率>x_<模型ID>.<扩展名>`（主规格 §5.3）。
@@ -64,12 +64,12 @@ Phase 0（菜单栏壳 + 模块系统 + 设置 + Sparkle 骨架 + CI/测试骨�
 3. **WebP 输出**：v1 UI 只提供 png/jpg 输出选项；WebP 仅输入解码。理由：macOS ImageIO 的 WebP **编码**支持在 macOS 14 部署目标上不确定（解码可用，主规格 §9.5 已确认）；`MockUpscaleEngine` 已预留 `org.webmproject.webp` typeIdentifier 路径，未来实测编码可用后可作为增量开启。
 4. **输出冲突**：`OutputNaming.outputURL` 当前对已存在的目标文件**直接覆盖**。硬化为：目标存在时追加 `-1`、`-2`… 数字后缀（扩展名之前），并补测试。批量队列场景下覆盖用户文件是不可接受的。
 5. **取消**：无需改协议——`async` 天然支持 Task 取消；CoreMLEngine 在 tile 边界检查 `Task.isCancelled` 并抛 `CancellationError`；BatchQueue 持有每任务 Task handle 实现取消。
-6. **计算单元**：`.cpuAndNeuralEngine`，ANE 不可用时引擎自动回退 GPU/CPU（主规格 §6.2）；parity 判定在 CPU 对照下进行数值正确性，性能仅警告。
+6. **计算单元**：`.cpuAndNeuralEngine`，ANE 不可用时引擎自动回退 GPU/CPU（主规格 §6.2）；parity 判定在 CPU 对照下进行数值正确性，性能仅警告。〔更新 2026-12-14（owner 裁决）：fp32 模型下 `.cpuAndNeuralEngine` 实测退化为纯 CPU，出厂配置改 `.cpuAndGPU`（parity 重验 ≥ 45 dB 门槛不变）〕
 7. **转换与发布分工**（owner 拍板 2026-12-13）：agent 在 owner 本机端到端执行转换管线（仓库内 venv + torch MPS + coremltools 安装、转换、parity 验证）；**GitHub Release 发布一步交接给 owner**（网页上传，或安装 gh CLI 后授权 agent 操作；agent 不擅自使用 owner 的 GitHub 凭据）。计划中此为显式 owner 交接点。
 8. **fp16 精度回退**（owner 拍板 2026-12-13）：每个模型先试 fp16；parity 不达标（fp16 SSIM < 0.98）则该模型转 fp32 捆绑（x4plus ~66MB + anime_6B ~18MB，体积可接受）；若 fp32 仍不达标则视为真实 bug，停下排查，**不调阈值**。
 9. **捆绑模型进构建**（builder 裁决）：`Scripts/fetch_models.py` 从 Releases 下载 + SHA-256 校验，作为显式构建前置步骤；模型缺失时构建报可操作错误；CI 在构建前先跑 fetch。时序约束：首个模型 Release 必须先于任何含捆绑模型的构建发布（任务排序解决鸡生蛋问题）。
 10. **输出目录语义**（builder 裁决）：未设置默认输出目录 → 写在输入文件旁边（保持 Phase 0 行为）；设置 → 写入该目录。交互稿中体现输出目录设置入口（主规格 §5.3 草图的 ⚙）。
-11. **重启恢复行为**（builder 裁决）：重启后中断的任务标记为「已中断」、**不自动续跑**，等用户点开始（避免 app 一打开就意外跑起批量任务）；该行为进交互稿，owner 可在稿上否决。
+11. **重启恢复行为**（builder 裁决）：重启后中断的任务标记为「已中断」、**不自动续跑**，等用户点开始（避免 app 一打开就意外跑起批量任务）；该行为进交互稿，owner 可在稿上否决。〔更新 2026-12-14（owner 裁决）：「已中断」行不再保留——load 只留 `queued` 行，旧会话遗留的 running/终态行直接丢弃；「不自动续跑」的精神不变（queued 行也需用户点开始）〕
 
 ## 5. 架构与部件（What changes）
 
