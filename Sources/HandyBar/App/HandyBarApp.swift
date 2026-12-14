@@ -8,6 +8,9 @@ struct HandyBarApp: App {
     @StateObject private var settings: SettingsStore
     @StateObject private var updates = UpdateController(checker: SparkleUpdater())
     @StateObject private var upscaler: UpscalerController
+    // See AppDelegate below: without it, dismissing the MenuBarExtra panel
+    // (the app's only window) makes AppKit quit the whole app.
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     init() {
         // One SettingsStore instance shared by the Settings window and the
@@ -51,6 +54,26 @@ struct HandyBarApp: App {
                 .environmentObject(settings)
                 .environmentObject(updates)
         }
+    }
+}
+
+/// Keeps the LSUIElement menu-bar app alive when its windows close.
+///
+/// Root cause (confirmed 2026-12-13 via an lldb breakpoint on
+/// `-[NSApplication terminate:]`): the MenuBarExtra panel is the app's only
+/// `NSWindow`. Dismissing it (clicking outside) makes AppKit run
+/// `_scheduleCheckForTerminateAfterLastWindowClosed`, which — with no delegate
+/// opting out — terminates the app. The backtrace was
+/// `terminate:` ← `_terminateFromSender:` ← `_scheduleCheckForTerminateAfterLastWindowClosed`
+/// ← runloop timer, reached through SwiftUI's `runApp`.
+///
+/// Returning `false` here means "last window closed" no longer quits the app;
+/// the menu-bar icon stays and the user quits explicitly via the panel's Quit
+/// button (`NSApp.terminate(nil)`, which goes through `applicationShouldTerminate:`
+/// — left unimplemented so its default allows termination).
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
     }
 }
 
