@@ -87,8 +87,17 @@ final class GoldenE2ETests: XCTestCase {
         queue.items.first(where: { $0.id == id })
     }
 
+    /// Generous hang-detection budget for `pollUntil`. GitHub's macOS runners are
+    /// ~5× slower than the owner's M2 Max on fp32 Core ML (observed on the same
+    /// 512-tile parity test: 34.5s local → 168s runner), and the worst case here
+    /// (the reload test) chains two full pipelines. The loop exits the instant the
+    /// condition holds — this timeout only bounds genuine hangs. Performance gating
+    /// lives in CoreMLPerfTests (owner-machine gate), not here.
+    private static let pollTimeout: TimeInterval = 600
+
     /// Polls `condition` on the main actor until true; fails the test on timeout.
-    private func pollUntil(timeout: TimeInterval = 120, _ condition: () -> Bool) async throws {
+    private func pollUntil(timeout: TimeInterval = GoldenE2ETests.pollTimeout,
+                           _ condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
             guard Date() < deadline else {
