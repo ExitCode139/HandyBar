@@ -7,7 +7,8 @@ import XCTest
 
 /// End-to-end pipeline tests: `BatchQueue` + the real `CoreMLEngine` over the
 /// committed fixture — single image vs golden, a two-image batch, mid-run
-/// cancellation leaving no partial output, and reload → interrupted → retry.
+/// cancellation leaving no partial output and dropping the row, and reload
+/// dropping non-queued rows.
 /// Skipped when the x4plus model is absent from disk (CI wiring: Task 10).
 @MainActor
 final class GoldenE2ETests: XCTestCase {
@@ -90,7 +91,7 @@ final class GoldenE2ETests: XCTestCase {
     /// Generous hang-detection budget for `pollUntil`. GitHub's macOS runners are
     /// ~5× slower than the owner's M2 Max on fp32 Core ML (observed on the same
     /// 512-tile parity test: 34.5s local → 168s runner), and the worst case here
-    /// (the reload test) chains two full pipelines. The loop exits the instant the
+    /// (the batch test) runs two full pipelines. The loop exits the instant the
     /// condition holds — this timeout only bounds genuine hangs. Performance gating
     /// lives in CoreMLPerfTests (owner-machine gate), not here.
     private static let pollTimeout: TimeInterval = 600
@@ -174,13 +175,18 @@ final class GoldenE2ETests: XCTestCase {
         // if the engine finished first — either path must leave no output).
         try await pollUntil { (self.item(of: item.id, in: queue)?.progress ?? 0) > 0 }
         queue.cancel(id: item.id)
-        try await pollUntil { self.item(of: item.id, in: queue)?.state == .cancelled }
+        // Cancelled rows leave the queue immediately (owner ruling
+        // 2026-12-14) — the row's disappearance is the cancellation signal.
+        try await pollUntil { self.item(of: item.id, in: queue) == nil }
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: item.outputURL.path),
                        "cancelled run must leave no partial output behind")
     }
 
-    func test_reload_marks_running_interrupted_and_retry_completes() async throws {
+    /// Owner ruling 2026-12-14: a reload drops every non-queued row — a
+    /// `running` row from a "quit" app never resurrects, and redoing it means
+    /// dropping the file again.
+    func test_reload_drops_running_row() async throws {
         let modelURL = try requireModel()
         let dir = try makeTempDir()
         let store = dir.appendingPathComponent("queue.json")
@@ -191,20 +197,14 @@ final class GoldenE2ETests: XCTestCase {
         first.start()
         try await pollUntil { self.item(of: item.id, in: first)?.state == .running }
 
-        // Simulate an app quit mid-run: a fresh queue loads the persisted store,
-        // where `running` becomes `interrupted` (never auto-runs).
+        // Simulate an app quit mid-run: a fresh queue loads the persisted
+        // store — the running row is dropped, the queue comes back empty.
         let reloaded = makeQueue(storeURL: store, modelURL: modelURL)
-        XCTAssertEqual(self.item(of: item.id, in: reloaded)?.state, .interrupted)
+        XCTAssertTrue(reloaded.items.isEmpty, "running rows never survive a reload")
 
-        // Let the original run finish naturally (single tile): the row
-        // completes and leaves `first`'s list. The `reloaded` copy (still
-        // interrupted in its own memory) retries the item, which runs to
-        // completion and leaves that list too.
+        // The original run still finishes naturally: its row completes and
+        // leaves, output on disk.
         try await pollUntil { self.item(of: item.id, in: first) == nil }
-        reloaded.retry(id: item.id)
-        try await pollUntil { self.item(of: item.id, in: reloaded) == nil }
-
-        XCTAssertTrue(FileManager.default.fileExists(atPath: item.outputURL.path),
-                      "retried item must produce its output")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: item.outputURL.path))
     }
 }

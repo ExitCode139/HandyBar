@@ -268,19 +268,22 @@ final class BatchQueueTests: XCTestCase {
         try await pollUntil { FileManager.default.fileExists(atPath: slow.outputURL.path) }
 
         queue.cancel(id: slow.id)
-        try await pollUntil { item(queue, slow.id)?.state == .cancelled }
+        // Cancelled rows leave the queue immediately (owner ruling
+        // 2026-12-14): the row's disappearance is the cancellation signal.
+        try await pollUntil { item(queue, slow.id) == nil }
         XCTAssertFalse(FileManager.default.fileExists(atPath: slow.outputURL.path),
                        "cancelled item must not leave partial output behind")
 
         // A cancelled item does not block the queue: the fast item completes
-        // and leaves the queue; only the cancelled row remains (cancelled rows
-        // stay for retry — owner-approved mockup frame 4).
-        try await pollUntil { item(queue, fast.id) == nil }
+        // and leaves too — the queue holds only active work, so it empties.
+        try await pollUntil { queue.items.isEmpty }
         XCTAssertTrue(FileManager.default.fileExists(atPath: fast.outputURL.path))
-        XCTAssertEqual(queue.items.map(\.id), [slow.id])
     }
 
-    func test_persistence_roundtrip_and_running_becomes_interrupted_on_reload() async throws {
+    /// Owner ruling 2026-12-14: the queue only holds active work — on reload,
+    /// only `queued` rows survive; `running` rows from a previous session and
+    /// every terminal row are dropped.
+    func test_reload_keeps_only_queued_rows() async throws {
         let dir = try makeTempDir()
         let store = dir.appendingPathComponent("queue.json")
         let queue = BatchQueue(engineFactory: { _ in FakeUpscaleEngine(.gated) }, storeURL: store)
@@ -291,29 +294,20 @@ final class BatchQueueTests: XCTestCase {
         // Store now holds: first running, second queued.
 
         let reloaded = successQueue(storeURL: store)
-        XCTAssertEqual(reloaded.items.count, 2)
-        XCTAssertEqual(item(reloaded, first.id)?.state, .interrupted, "running becomes interrupted on reload")
-        XCTAssertEqual(item(reloaded, second.id)?.state, .queued)
+        XCTAssertEqual(reloaded.items.map(\.id), [second.id],
+                       "running rows are dropped on reload; only queued rows survive")
         XCTAssertEqual(item(reloaded, second.id)?.inputURL, second.inputURL) // full roundtrip
 
-        // Interrupted items NEVER auto-run; start() only promotes queued.
+        // start() promotes the queued row; it completes and leaves — the
+        // queue empties out (nothing else is persisted).
         reloaded.start()
-        // second completes and leaves the queue (terminal rows are removed
-        // immediately, owner ruling 2026-12-13); first stays interrupted.
-        try await pollUntil { item(reloaded, second.id) == nil }
-        XCTAssertEqual(item(reloaded, first.id)?.state, .interrupted)
+        try await pollUntil { reloaded.items.isEmpty }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.outputURL.path))
 
-        // A fresh load sees only the non-terminal row: completed rows are
-        // removed as they finish and are never resurrected by loads.
+        // A fresh load sees nothing: the completed row left as it finished
+        // and is never resurrected by loads.
         let fresh = successQueue(storeURL: store)
-        XCTAssertEqual(fresh.items.map(\.id), [first.id])
-        XCTAssertEqual(item(fresh, first.id)?.state, .interrupted)
-
-        // retry(id:) moves interrupted back to queued; it then runs,
-        // completes, and leaves the queue.
-        reloaded.retry(id: first.id)
-        try await pollUntil { item(reloaded, first.id) == nil }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: first.outputURL.path))
+        XCTAssertTrue(fresh.items.isEmpty)
     }
 
     func test_corrupt_store_json_starts_clean() throws {
@@ -380,29 +374,36 @@ final class BatchQueueTests: XCTestCase {
         XCTAssertNotNil(queue.persistenceError)
     }
 
-    func test_retry_cancelled_item_requeues_and_runs() async throws {
+    /// Owner ruling 2026-12-14: cancelling a queued row removes it outright —
+    /// no retry button anymore; redoing cancelled work means dropping the
+    /// file again (a fresh enqueue).
+    func test_cancel_queued_item_removes_only_that_row() async throws {
         let dir = try makeTempDir()
         let queue = successQueue(storeURL: dir.appendingPathComponent("queue.json"))
         let first = try queue.enqueue(input: try makeInput(in: dir, "a.png"), scale: 2, modelID: "m")
+        let second = try queue.enqueue(input: try makeInput(in: dir, "b.png"), scale: 2, modelID: "m")
 
-        // Cancel while queued → outright cancellation, no engine involved.
         queue.cancel(id: first.id)
-        XCTAssertEqual(item(queue, first.id)?.state, .cancelled)
+        XCTAssertNil(item(queue, first.id), "cancelled row leaves the queue immediately")
+        XCTAssertEqual(queue.items.map(\.id), [second.id], "only the cancelled row is removed")
 
-        // Owner ruling (Task 8 mockup annotation ②): retry also applies to
-        // cancelled items — they requeue and run to completion (then leave
-        // the queue like every terminal-completed row).
+        // retry(id:) on a vanished id is a no-op.
         queue.retry(id: first.id)
-        try await pollUntil { self.item(queue, first.id) == nil }
-        XCTAssertTrue(FileManager.default.fileExists(atPath: first.outputURL.path))
+        XCTAssertEqual(queue.items.map(\.id), [second.id])
+
+        // The queue keeps running the survivor; the cancelled item never runs.
+        queue.start()
+        try await pollUntil { item(queue, second.id) == nil }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: second.outputURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: first.outputURL.path))
     }
 
     /// Task 9 review (Important #1) precondition: the upscaler window observes
     /// only `UpscalerController`, which forwards `queue.objectWillChange`.
     /// This test pins the queue-side half of that contract — every mutation
-    /// path the UI depends on must signal `objectWillChange`: enqueue,
-    /// cancel, retry (including running it to completion, the path a
-    /// cached-engine retry takes), and the `persistenceError` write.
+    /// path the UI depends on must signal `objectWillChange`: enqueue, cancel
+    /// (row removal), the run → completion → removal path, and the
+    /// `persistenceError` write.
     func test_object_will_change_signals_on_all_ui_relevant_mutations() async throws {
         let dir = try makeTempDir()
         let queue = successQueue(storeURL: dir.appendingPathComponent("queue.json"))
@@ -415,16 +416,17 @@ final class BatchQueueTests: XCTestCase {
 
         let beforeCancel = signals
         queue.cancel(id: first.id)
-        XCTAssertEqual(item(queue, first.id)?.state, .cancelled)
+        XCTAssertNil(item(queue, first.id), "cancel removes the row")
         XCTAssertGreaterThan(signals, beforeCancel, "cancel must signal objectWillChange")
 
-        let beforeRetry = signals
-        queue.retry(id: first.id)
-        // Runs to completion and leaves the queue — both the state mutation
-        // and the removal must signal objectWillChange.
-        try await pollUntil { self.item(queue, first.id) == nil }
-        XCTAssertGreaterThan(signals, beforeRetry,
-                             "retry → run → completion → removal must signal objectWillChange")
+        // Enqueue again and run it: the completion-removal path the UI lives
+        // on must signal too.
+        let beforeComplete = signals
+        let again = try queue.enqueue(input: try makeInput(in: dir, "b.png"), scale: 2, modelID: "m")
+        queue.start()
+        try await pollUntil { self.item(queue, again.id) == nil }
+        XCTAssertGreaterThan(signals, beforeComplete,
+                             "run → completion → removal must signal objectWillChange")
 
         // persistenceError writes signal too (the note renders off the queue).
         let blocker = dir.appendingPathComponent("blocker")
@@ -439,16 +441,19 @@ final class BatchQueueTests: XCTestCase {
                              "a failed persistence write must signal objectWillChange")
     }
 
-    /// Owner ruling 2026-12-13: stores written by older builds still hold
-    /// completed/failed rows; loads must strip them so existing history
-    /// disappears on upgrade. Cancelled/interrupted rows survive (they're
-    /// retryable limbo, not history).
-    func test_load_strips_legacy_terminal_rows() throws {
+    /// Owner rulings 2026-12-13/14: stores written by older builds still hold
+    /// rows of every state; loads keep only `queued` rows, so no history
+    /// (completed/failed/cancelled/interrupted) and no dead `running` rows
+    /// resurrect on upgrade.
+    func test_load_keeps_only_queued_rows() throws {
         let dir = try makeTempDir()
         let store = dir.appendingPathComponent("queue.json")
         let a = try makeInput(in: dir, "a.png")
         let b = try makeInput(in: dir, "b.png")
         let c = try makeInput(in: dir, "c.png")
+        let d = try makeInput(in: dir, "d.png")
+        let e = try makeInput(in: dir, "e.png")
+        let f = try makeInput(in: dir, "f.png")
         func row(_ id: String, _ input: URL, _ state: String) -> String {
             let output = input.deletingLastPathComponent()
                 .appendingPathComponent("\(input.deletingPathExtension().lastPathComponent)_out.png")
@@ -460,13 +465,15 @@ final class BatchQueueTests: XCTestCase {
             row("11111111-1111-1111-1111-111111111111", a, "completed"),
             row("22222222-2222-2222-2222-222222222222", b, "failed"),
             row("33333333-3333-3333-3333-333333333333", c, "cancelled"),
+            row("44444444-4444-4444-4444-444444444444", d, "interrupted"),
+            row("55555555-5555-5555-5555-555555555555", e, "running"),
+            row("66666666-6666-6666-6666-666666666666", f, "queued"),
         ].joined(separator: ",") + "]"
         try Data(json.utf8).write(to: store)
 
         let queue = successQueue(storeURL: store)
-        XCTAssertEqual(queue.items.count, 1,
-                       "completed/failed rows are stripped on load; the cancelled row stays")
-        XCTAssertEqual(queue.items.first?.id, UUID(uuidString: "33333333-3333-3333-3333-333333333333"))
-        XCTAssertEqual(queue.items.first?.state, .cancelled)
+        XCTAssertEqual(queue.items.map(\.id), [UUID(uuidString: "66666666-6666-6666-6666-666666666666")],
+                       "only queued rows survive a load")
+        XCTAssertEqual(queue.items.first?.state, .queued)
     }
 }

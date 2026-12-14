@@ -222,20 +222,19 @@ final class UpscalerController: ObservableObject {
         queue.cancel(id: id)
     }
 
-    /// Cancels every queued/running item: queued ones cancel outright, the
-    /// running one cancels cooperatively and leaves no partial output.
+    /// Cancels every queued/running item: queued ones are removed outright,
+    /// the running one cancels cooperatively, leaves no partial output, and
+    /// leaves the queue too (owner ruling 2026-12-14).
     func cancelAll() {
         for item in queue.items where item.state == .queued || item.state == .running {
             queue.cancel(id: item.id)
         }
     }
 
-    /// Retry (cancelled) or resume (interrupted): makes sure the item's
-    /// engine is available first, then requeues. Interrupted items never
-    /// auto-run — only this path (or a fresh Start of a requeued item) moves
-    /// them forward (owner ruling, mockup frame 4 annotation ①). Failed items
-    /// no longer sit in the queue (they leave it on failure, owner ruling
-    /// 2026-12-13) — redoing failed work means dropping the file again.
+    /// Legacy retry hook (owner rulings 2026-12-13/14): cancelled/failed/
+    /// interrupted rows no longer linger in the queue, so this is a no-op for
+    /// every live state. The window's defensive row rendering still routes
+    /// retry taps here; redoing finished work means dropping the file again.
     func retry(id: UUID) async {
         guard let item = queue.items.first(where: { $0.id == id }) else { return }
         await ensureEngines(for: [item.modelID])

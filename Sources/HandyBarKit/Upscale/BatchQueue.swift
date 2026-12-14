@@ -9,8 +9,9 @@ public enum QueueItemState: String, Codable, Sendable {
     case completed
     case failed
     case cancelled
-    /// Was `running` when the queue reloaded from disk (e.g. after a quit).
-    /// Never auto-runs — only `retry(id:)` moves it back to `queued`.
+    /// Legacy only (owner ruling 2026-12-14): older builds parked rows that
+    /// were `running` at quit time here. The case remains so those stores
+    /// still decode; loads drop such rows instead of resurfacing them.
     case interrupted
 }
 
@@ -33,12 +34,13 @@ public struct QueueItem: Codable, Sendable, Equatable, Identifiable {
 /// at most `maxConcurrent` jobs at a time, per-item failure isolation,
 /// cooperative cancellation, and JSON persistence of every state change.
 ///
-/// Finished rows are not history (owner ruling 2026-12-13): `completed` and
-/// `failed` items leave the queue the moment they reach a terminal state —
-/// completed output is already on disk, and failed work is redone by dropping
-/// the file again. `cancelled`/`interrupted` rows stay (retryable limbo per
-/// the approved mockup, frame 4), and loads strip terminal rows left behind
-/// by older builds.
+/// Finished rows are not history (owner rulings 2026-12-13/14): the queue
+/// only ever shows active work — `queued` rows plus the current session's
+/// `running` rows. Every row that leaves an active state leaves the queue
+/// immediately: completed/failed items on their terminal transition, and
+/// cancelled items on cancel (redoing cancelled work means dropping the file
+/// again). Loads keep only `queued` rows, so stores written by older builds
+/// never resurrect history — or dead `running` rows — on upgrade.
 ///
 /// Main-actor isolated: all mutations happen on the main thread, so SwiftUI
 /// can observe `items` directly. Engine work itself runs off-main inside the
@@ -110,33 +112,33 @@ public final class BatchQueue: ObservableObject {
     }
 
     /// Promotes queued items to running while concurrency slots are free.
-    /// `interrupted` items never auto-run; only `retry(id:)` requeues them.
     public func start() {
         promoteQueued()
     }
 
-    /// Cancels a queued item outright, or a running item cooperatively: the
-    /// engine observes the cancellation, the item ends up `cancelled`, any
-    /// partial output is deleted, and the freed slot lets the queue continue.
+    /// Cancels a queued item by removing it outright, or a running item
+    /// cooperatively: the engine observes the cancellation, any partial output
+    /// is deleted, and the row leaves the queue — the freed slot lets the queue
+    /// continue. Cancelled rows never linger (owner ruling 2026-12-14); redoing
+    /// cancelled work means dropping the file again.
     public func cancel(id: UUID) {
         guard let item = items.first(where: { $0.id == id }) else { return }
         switch item.state {
         case .queued:
-            mutate(id) { $0.state = .cancelled }
+            items.removeAll { $0.id == id }
+            persist()
         case .running:
             tasks[id]?.cancel()
         case .completed, .failed, .cancelled, .interrupted:
-            break
+            break // defensive: these rows no longer linger in the queue
         }
     }
 
-    /// Moves a `cancelled` or `interrupted` item back to `queued` and resumes
-    /// processing. No-op for any other state. (Cancelled items are retryable
-    /// per the owner-approved interaction spec — mockup frame 4, annotation
-    /// ②. Failed items no longer sit in the queue — they leave it on failure,
-    /// owner ruling 2026-12-13 — so redoing failed work means dropping the
-    /// file again; the `.failed` case in the guard below is kept only as a
-    /// defensive no-op.)
+    /// Legacy retry hook (owner rulings 2026-12-13/14): cancelled/failed/
+    /// interrupted rows no longer linger in the queue, so this is a no-op for
+    /// every state a live row can have. Kept because the window's defensive
+    /// row rendering still routes retry taps here; redoing any finished work
+    /// means dropping the file again.
     public func retry(id: UUID) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         guard items[index].state == .failed || items[index].state == .cancelled
@@ -211,13 +213,15 @@ public final class BatchQueue: ObservableObject {
                 }
                 removeTerminalItems()
             } catch is CancellationError {
-                // A cancelled item leaves no partial output behind and never
-                // blocks the queue.
+                // A cancelled item leaves no partial output behind, never
+                // blocks the queue, and leaves the queue with it (owner
+                // ruling 2026-12-14).
                 try? fileManager.removeItem(at: outputURL)
                 mutate(id) {
                     $0.state = .cancelled
                     $0.errorMessage = nil
                 }
+                removeTerminalItems()
             } catch {
                 mutate(id) {
                     $0.state = .failed
@@ -244,11 +248,12 @@ public final class BatchQueue: ObservableObject {
         persist()
     }
 
-    /// Removes `completed`/`failed` rows (owner ruling 2026-12-13) and
-    /// persists. Called right after every terminal transition so the list
-    /// only ever shows active work plus retryable limbo (cancelled/interrupted).
+    /// Removes every non-active row — completed/failed/cancelled/interrupted
+    /// (owner rulings 2026-12-13/14) — and persists. Called right after every
+    /// transition out of an active state so the list only ever shows queued
+    /// and running work.
     private func removeTerminalItems() {
-        let survivors = items.filter { $0.state != .completed && $0.state != .failed }
+        let survivors = items.filter { $0.state == .queued || $0.state == .running }
         guard survivors.count != items.count else { return }
         items = survivors
         persist()
@@ -289,19 +294,19 @@ public final class BatchQueue: ObservableObject {
     }
 
     /// Loads persisted items; missing or corrupt JSON yields a clean empty
-    /// queue. Items left `running` by a previous session become `interrupted`.
+    /// queue. Only `queued` rows survive a load (owner rulings
+    /// 2026-12-13/14): terminal rows (completed/failed/cancelled/interrupted)
+    /// and `running` rows left by a previous session are dropped, so stores
+    /// written by older builds never resurrect history on upgrade.
     private static func load(from url: URL, fileManager: FileManager) -> [QueueItem] {
         guard let data = try? Data(contentsOf: url),
-              var decoded = try? JSONDecoder().decode([QueueItem].self, from: data) else {
+              let decoded = try? JSONDecoder().decode([QueueItem].self, from: data) else {
             return []
         }
-        // Legacy cleanup (owner ruling 2026-12-13): terminal rows are no
-        // longer persisted — strip completed/failed entries left by older
-        // builds so existing stores don't resurrect history on reload.
-        decoded.removeAll { $0.state == .completed || $0.state == .failed }
-        for index in decoded.indices where decoded[index].state == .running {
-            decoded[index].state = .interrupted
+        let kept = decoded.filter { $0.state == .queued }
+        if kept.count != decoded.count {
+            logger.debug("Dropped \(decoded.count - kept.count, privacy: .public) non-queued rows on load")
         }
-        return decoded
+        return kept
     }
 }
