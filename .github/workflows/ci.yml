@@ -97,34 +97,44 @@ jobs:
         run: test -d "$MODEL_DEST/RealESRGAN_x4plus.mlmodelc"
       - run: brew install xcodegen
       - run: xcodegen generate
-      - name: CoreML perf (512 fixture gate + 2048 full-size trend) — warn-only
+      - name: CoreML perf gate (perf_gate.py — verdict + attribution, warn-only)
         id: perf
         continue-on-error: true
         run: |
           set -o pipefail
-          # Create the large-image flag so the minutes-long 2048 trend test
-          # runs (nightly-only by design; ordinary suites skip it). This is a
-          # FILE flag, not an env var: `xcodebuild test` scrubs the shell
-          # environment, so an exported HANDBAR_PERF_LARGE would be dropped.
-          # The 512 gated tests run against the committed owner-machine
-          # baseline; on this runner they may exceed it, and that failure is
-          # downgraded to a ::warning:: below (the gate is owner-machine only).
+          # FILE flag (xcodebuild scrubs env): enables the minutes-long 2048
+          # trend test (nightly-only by design; ordinary suites skip it).
           touch Fixtures/perf-large.flag
-          xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test \
-            -only-testing:HandyBarKitTests/CoreMLPerfTests \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$RUNNER_TEMP/perf.log"
-      - name: Surface perf results (trend summary + warnings)
+          # perf_gate.py wraps the same xcodebuild test invocation with
+          # pre-probe / bounded retry / verdict table / ps evidence. Exit
+          # codes 0/1/2/3 all stay warn-only (continue-on-error above):
+          # runner hardware ≠ owner machine, the gate is owner-machine only
+          # authoritative. --log pins the xcodebuild log so the Surface step
+          # can still extract the [perf contract lines (trend data).
+          python3 scripts/perf_gate.py --log "$RUNNER_TEMP/xcodebuild.log" 2>&1 | tee "$RUNNER_TEMP/perf.log"
+      - name: Surface perf results (contract lines + harness report + warnings)
         if: always()
         run: |
-          if grep -E '^\[perf' "$RUNNER_TEMP/perf.log" > "$RUNNER_TEMP/perf-lines.txt"; then
+          # [perf contract lines now live in the harness's pinned xcodebuild
+          # log (perf_gate.py --log), not in its stdout report.
+          if grep -E '^\[perf' "$RUNNER_TEMP/xcodebuild.log" > "$RUNNER_TEMP/perf-lines.txt" 2>/dev/null; then
             {
-              echo "## CoreML perf — trend data (baseline gate is owner-machine only)"
+              echo "## CoreML perf — contract lines (trend data; baseline gate is owner-machine only)"
               echo
               echo '```'
               cat "$RUNNER_TEMP/perf-lines.txt"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+          if [ -s "$RUNNER_TEMP/perf.log" ]; then
+            {
+              echo "## HandyBar perf gate — harness report"
+              echo
+              echo '```'
+              cat "$RUNNER_TEMP/perf.log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "${{ steps.perf.outcome }}" != "success" ]; then
-            echo "::warning::CoreML perf tests failed the owner-machine baseline gate (or errored). CI runner hardware differs from the baseline machine, so this is informational — reproduce on the owner machine with: xcodebuild test -project HandyBar.xcodeproj -scheme HandyBar -only-testing:HandyBarKitTests/CoreMLPerfTests CODE_SIGNING_ALLOWED=NO"
+            echo "::warning::CoreML perf gate reported a non-PASS verdict (or harness error) — see the harness report above for the verdict line and attribution. The gate is owner-machine authoritative: CI runner hardware differs from the baseline machine, so this is informational. Reproduce on the owner machine with: python3 scripts/perf_gate.py"
           fi

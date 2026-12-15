@@ -1,7 +1,7 @@
 # HandyBar 地基②：perf 方法学鲁棒化 —— 短设计
 
 - 日期：2026-12-15
-- 状态：**owner 已批准（2026-12-15）**——方案 C + R1-R7 裁决全数核可，进入 writing-plans
+- 状态：**owner 已批准（2026-12-15）**——方案 C + R1-R7 裁决全数核可，进入 writing-plans；**已实施（2026-12-15）**——计划 `docs/superpowers/plans/2026-12-15-handybar-phase2-perf-methodology.md`
 - 前序：Phase 2 地基①（流式混合）已合并推送（`main` @ `109896a`）；地基②规格来源 = Phase 2 设计文档 §「② perf 方法学鲁棒化（另文短设计 + owner 对话）」
 - 分支：`phase2-perf-methodology`
 
@@ -134,3 +134,31 @@
 
 - 规模：中小，预计 ~5 任务（①测试内探测+统计 ②schema v2 读取+版本感知门禁 ③harness+单测 ④CI 接线 ⑤文档同步+验证跑 V2-V6）。**零生产代码改动**。
 - 交接：②出口 = V1-V6 全绿 + owner 核可判定语义 → ③在净窗口跑 `scripts/perf_gate.py --record` → v2 基线 → whole-image 红消。
+## 11. 实施记录（2026-12-15）
+
+### 任务完成表
+
+| 任务 | 内容 | 提交 | 评审 |
+|---|---|---|---|
+| 1 | 测试内探测 + median/spread + verdict-hint（Swift） | `dcbdc79` + UInt64 下溢修复 `c77de06` | Approved |
+| 2 | harness 纯核心（解析器 + 判定引擎 + 重试策略） | `a936546` | Approved |
+| 3 | 基线 v2 读取 + methodologyVersion 守卫 | Swift `825c165` / Py `a5d4c32` + Critical 修复 `1c82727` | 双 Approved（修复经 R7 抽查） |
+| 4 | 编排（子进程/有界重试/record 模式/证据报告） | `bdc15b7` + review 修复 `69d7218` | Needs fixes → R7 抽查验收通过 |
+| 5 | CI 接线 + 文档同步 + V3-V6 验证 | 本提交 | — |
+
+合并：轨 A fast-forward `1dcb475..825c165`，轨 B merge commit `5484f87`。安全证据：两轨文件集不相交；merge-tree 干跑无冲突；纯核心 AST 级两次核查 IDENTICAL（冻结区零字节变动）；`Fixtures/perf-baseline.json` 零改动（C2/A3 守住）；合并后 `xcodegen generate` + build-for-testing SUCCEEDED。
+
+### V3-V6 实测结果
+
+- **V1**（判定表 + 三事故重放 + 重试 + 解析单测）：97 绿（`python3 -m unittest discover -s Tests/Scripts`）。
+- **V2**（测试内标注行）：live-run 日志 10 条契约行齐全——`[perf:<label>]` 主线（含 medianMS/spreadRatio/dirtyFrac/hint）、`[perf-sample:<label>]` 逐样本状态行、`[perf:verdict-hint]` 提示行，字段序与输出格式契约一致。
+- **V3**（争用 → CONTAMINATED）：strata 忙时实跑 → **WARN-CONTAMINATED exit 2**（dirtyFrac=1.00），有界重试 2 次（30s）后 retry-exhausted 如实保留判定（A1 不造假绿），ps 快照钉死 strata 引擎 87.4% CPU——归因证据链完整，**无 FAIL 假红**。`--replay` 重放同一日志 → 判定逐字一致、exit 2（seam 验证通过）。
+- **V4**（净分类）：本轮无净窗口（全部样本 dirty）→ 按计划 **deferred to ③**（合成重放已覆盖判定逻辑，不制造假绿）。备注：wholeImage512x4 median 13770.5ms vs gate 10249.9ms——净窗口下预期 FAIL-REGRESSION（已知漂移，门禁有牙齿的证明留待 ③）。
+- **V5**（裸跑断言零漂移）：合并范围 diff 中 XCTAssert 行零变动（断言文案逐字一致，R3 自证）；hint 行仅脏/噪时附加（实测 hint=contaminated）。
+- **V6**（常规检查）：localization 68 keys OK · unittest 97 绿 · `xcodebuild build-for-testing`（合并态 + xcodegen 后）TEST BUILD SUCCEEDED · Fixtures 零改动。
+
+### 偏差记录
+
+1. **CI 调用加 `--log`**：计划片段为裸 `python3 scripts/perf_gate.py | tee`；实施加 `--log "$RUNNER_TEMP/xcodebuild.log"`——harness stdout 不含 `[perf` 契约行（在捕获的日志内），Surface step 改从固定日志 grep 契约行 + 追加 harness 报告入 step summary。warn-only 语义不变（continue-on-error + 退出码 0/1/2/3 全部降级）。
+2. **V4 deferred to ③**：无净窗口，计划明示允许；判定逻辑由 V1 合成重放覆盖。
+3. 其余：无。递延复核项（SDD 台账在案，③ 处理）：memFree 互斥分母复核 / probedMS.isEmpty 回退分支 / Task 2 五 Minor / Task 3-Swift v2 分支 e2e 覆盖。Task 3-Py「非 dict entry 旁路」Minor 已实测关闭：`gate_stat_ms` 对坏 entry 抛 TypeError/KeyError（判定期响亮失败 → harness error，fail-safe）。
