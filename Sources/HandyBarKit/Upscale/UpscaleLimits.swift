@@ -5,8 +5,12 @@ import ImageIO
 /// queue's soft-warning path.
 public enum UpscaleLimits {
     /// Images above this pixel count get a soft warning in the UI; processing
-    /// still proceeds (spec's "large image" guidance).
-    public static let softWarningPixelCount = 50_000_000
+    /// still proceeds (spec's "large image" guidance). Calibrated for scale-4
+    /// upscales: post-Phase-2 streaming blend peaks ~80–90 B/input pixel, so
+    /// 30 MP ≈ 2.4–2.7 GB stays within an 8 GB machine's budget while 50 MP
+    /// (~4–4.5 GB) is already tight there. Revisit if an x8 model lands
+    /// (per-pixel cost ×4).
+    public static let softWarningPixelCount = 30_000_000
 
     /// True when `width × height` exceeds `softWarningPixelCount`. Uses
     /// `Double` arithmetic so absurd dimensions cannot overflow `Int`.

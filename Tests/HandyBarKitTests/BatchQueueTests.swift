@@ -156,7 +156,7 @@ final class BatchQueueTests: XCTestCase {
         XCTAssertEqual(overridden.outputURL, other.appendingPathComponent("photo_handybar_4x_x4plus-1.png"))
     }
 
-    func test_enqueue_soft_warning_over_50mp() throws {
+    func test_enqueue_soft_warning_over_30mp() throws {
         let dir = try makeTempDir()
         let input = try makeInput(in: dir, "big.png")
 
@@ -174,8 +174,8 @@ final class BatchQueueTests: XCTestCase {
     }
 
     func test_soft_warning_predicate_boundary() {
-        XCTAssertFalse(UpscaleLimits.exceedsSoftWarning(width: 5000, height: 10_000)) // exactly 50 MP
-        XCTAssertTrue(UpscaleLimits.exceedsSoftWarning(width: 5001, height: 10_000))
+        XCTAssertFalse(UpscaleLimits.exceedsSoftWarning(width: 3000, height: 10_000)) // exactly 30 MP
+        XCTAssertTrue(UpscaleLimits.exceedsSoftWarning(width: 3001, height: 10_000))
     }
 
     func test_start_runs_items_up_to_max_concurrent() async throws {
