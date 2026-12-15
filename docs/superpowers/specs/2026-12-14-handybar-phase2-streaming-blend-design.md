@@ -103,7 +103,7 @@ UI 字符串显示实际像素数（`upscaler.warning.megapixels`），**无本�
 ## 8. 顺序（Phase 2 地基包）
 
 ① 本文档（流式混合）→ ② perf 方法学鲁棒化（另文短设计 + owner 对话 → 2026-12-15-handybar-phase2-perf-methodology-design.md）→
-③ 新方法学下对新管线**一次性**重录基线 → ④ A 级模块自 awake 起逐个上线。
+③ 新方法学下对新管线**一次性**重录基线（→ ② 设计文档 §12 实施记录，2026-12-15 完成）→ ④ A 级模块自 awake 起逐个上线。
 
 ## 9. Owner 决策记录
 

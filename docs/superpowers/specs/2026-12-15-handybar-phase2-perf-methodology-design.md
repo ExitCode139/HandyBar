@@ -162,3 +162,14 @@
 1. **CI 调用加 `--log`**：计划片段为裸 `python3 scripts/perf_gate.py | tee`；实施加 `--log "$RUNNER_TEMP/xcodebuild.log"`——harness stdout 不含 `[perf` 契约行（在捕获的日志内），Surface step 改从固定日志 grep 契约行 + 追加 harness 报告入 step summary。warn-only 语义不变（continue-on-error + 退出码 0/1/2/3 全部降级）。
 2. **V4 deferred to ③**：无净窗口，计划明示允许；判定逻辑由 V1 合成重放覆盖。
 3. 其余：无。递延复核项（SDD 台账在案，③ 处理）：memFree 互斥分母复核 / probedMS.isEmpty 回退分支 / Task 2 五 Minor / Task 3-Swift v2 分支 e2e 覆盖。Task 3-Py「非 dict entry 旁路」Minor 已实测关闭：`gate_stat_ms` 对坏 entry 抛 TypeError/KeyError（判定期响亮失败 → harness error，fail-safe）。
+
+## 12. ③ 实施记录（2026-12-15，基线重录）
+
+- **校准**（`6b4d691`）：样本级 load1 净窗门限 2.0→2.5（owner 批准）。依据：② R2 初值对长测试自身足迹系统性误拒——wholeImage512x4 持续负载（~11.5s×3+warmup）把 1 分钟负载均值推至 2.07-2.13，而实测争用带样本 ≥3.19（2026-12-14/15 事故）；2.5 在净窗（≤2.13）与争用带（≥3.19）之间分离，两侧余量有据。Python 预探测保持 2.0（点式门不受测试足迹影响）。新增 `PerfMachineProbeTests` 6 个边界钉死（2.49/2.51/2.13 放行/3.19 仍拒/cpuBusy 与 memFree 边界不松动）。
+- **录制**（净窗：load1=1.79 / memFree=62.5% / thermal nominal，swift+py 双探测）：session-0 全样本 clean——perTile median **880.8ms**（spread 0.002）/ wholeImage median **11239.5ms**（spread 0.008）。vs v1：perTile −17.9%（v1 系争用下录制，今日值 ≈ v1 best 878——事故#1「振荡固化进基线」实锤）；wholeImage +37.1%（与已知带混合漂移一致）。
+- **V4 达成**（② 递延项闭环）：V4a 净窗日志 vs v1 旧基线 → perTile PASS + wholeImage **FAIL-REGRESSION**（exit 1——门禁有牙齿）；V4b vs v2 候选 → **双 PASS**（exit 0——新基线不误红）。
+- **基线替换**（`b9cf1e3`，C2 解锁，owner 批准）：`Fixtures/perf-baseline.json` → v2（schemaVersion 2 / methodologyVersion 2 / tolerance 1.25；溯源字段齐全：Mac14,5 / macOS 15.8.3 / x4plus / cpuAndGPU / 512×512 合成 fixture / recordedState / recordingProtocol）。
+- **live 确认**（同窗口裸跑）：pre-probe 净 → 双 **PASS**（exit 0）——perTile 880.7（与录制值差 0.01%）/ wholeImage 11459.3（差 +2.0%），clean×3，attempt 1 即过无重试。
+- **递延复核全闭环**：① memFree 互斥分母——vm_stat/top 独立复算吻合（公式健全，active/wired 不计入可用）；② probedMS.isEmpty 回退——不可达（recordProbed 双列表追加）且 harness 对缺失证据拒录，无法伪造绿；③ Task 2 五 Minor——#1 argparse→64（Task 4 F4）/ #2 报告格式（Task 4 自持）/ #3 CLI-replay 单测（`test_replay_exit_code_matrix_via_main`）/ #4 stderr 诊断（Task 3-Py）/ #5 证据完整性守护（**`0545b9c` 新增**：样本数≠主行 iterations → UNATTRIBUTED，防坏行缩小 dirtyFrac 分母致假 PASS；103 绿；老格式日志向后兼容）；④ Task 3-Swift v2 分支 e2e——live 跑解码真实 v2 基线（XCTest 断言绿 = v2 解码路径运行时覆盖）。
+- **methodology 文案评审**：v2 候选文本准确自述（净窗判据/迭代口径/门禁来源/R3 断言口径均如实；阈值钉在代码+注释+单测），不改动。
+- 偏差：无。下一步：④ A 级 PowerToys 模块。
