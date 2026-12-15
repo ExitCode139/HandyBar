@@ -17,10 +17,12 @@ Run with: python3 -m unittest discover -s Tests/Scripts
 import contextlib
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
@@ -591,6 +593,31 @@ class ProbeTests(OrchestrationTestCase):
         self.assertFalse(perf_gate.is_clean_probe({}))  # 缺项 → 不净（宁严）
 
 
+class DefaultRunnerTests(OrchestrationTestCase):
+    """review F2：默认 runner 的 xcodebuild 子进程带宽限超时——挂死的
+    xcodebuild 不得无限挂住 harness/CI；TimeoutExpired → exit 3（F1）。"""
+
+    def test_default_runner_passes_generous_timeout(self):
+        captured = {}
+
+        def fake_run(cmd, **kwargs):
+            captured["cmd"] = list(cmd)
+            captured.update(kwargs)
+            return mock.Mock(returncode=0)
+
+        log_path = self.tmp / "xcodebuild.log"
+        runner = perf_gate.make_default_runner(log_path, self.tmp)
+        with mock.patch.object(perf_gate.subprocess, "run", fake_run):
+            text = runner()  # 假 run 不写日志文件 → 空文本
+        self.assertEqual(text, "")
+        self.assertEqual(captured["cmd"], perf_gate.XCODEBUILD_CMD)
+        self.assertEqual(captured["check"], False)  # 退出码忽略——日志行才是真源
+        # timeout 已传入且宽限（1800s：最坏 3 attempt ≈ 90 min < GitHub
+        # 360-min 默认 job timeout；≥10× 典型 M2 Max build+test 余量）
+        self.assertEqual(captured["timeout"], perf_gate._XCODEBUILD_TIMEOUT_S)
+        self.assertGreaterEqual(perf_gate._XCODEBUILD_TIMEOUT_S, 1800.0)
+
+
 class WorstVerdictTests(unittest.TestCase):
 
     def test_worst_verdict_ordering(self):
@@ -760,6 +787,35 @@ class LiveGateOrchestrationTests(OrchestrationTestCase):
         runner = FakeRunner(synthetic_log("perTilePrediction512", PASS_SPECS))
         rc, _, _ = self._live(runner, max_retries=0, spread_limit=0.01)
         self.assertEqual(rc, 2)
+
+    def test_live_runner_oserror_exit_3_not_1(self):
+        # review F1：runner 无法启动（xcodebuild 缺失/OSError）→ harness
+        # 错误 exit 3；未捕获异常会以 exit 1 收场 = FAIL-REGRESSION 退出码，
+        # harness 错误绝不允许伪装成性能回归（R2）
+        def crashing():
+            raise OSError("xcodebuild not found")
+        rc, _, _ = self._live(crashing)
+        self.assertEqual(rc, 3)
+        self.assertIn("could not be launched", self.err.getvalue())
+
+    def test_live_runner_timeout_exit_3(self):
+        # review F1/F2：TimeoutExpired ⊂ SubprocessError → 同一守护子句 → 3
+        def timing_out():
+            raise subprocess.TimeoutExpired(cmd="xcodebuild",
+                                            timeout=perf_gate._XCODEBUILD_TIMEOUT_S)
+        rc, _, _ = self._live(timing_out)
+        self.assertEqual(rc, 3)
+        self.assertIn("could not be launched", self.err.getvalue())
+
+    def test_live_ps_failure_unavailable_message_no_crash(self):
+        # review F3：ps 快照失败（FakePs(None)）→ 判定/退出码不变（2），
+        # 报告注明 unavailable，不崩溃（best-effort 语义钉死）
+        runner = FakeRunner(
+            synthetic_log("perTilePrediction512", CONTAMINATED_SPECS))
+        rc, _, ps = self._live(runner, max_retries=0, ps=FakePs(None))
+        self.assertEqual(rc, 2)
+        self.assertEqual(ps.calls, 1)  # 脏判定仍尝试快照
+        self.assertIn("ps snapshot: unavailable", self.out.getvalue())
 
 
 class RecordLineParsingTests(unittest.TestCase):
@@ -992,6 +1048,32 @@ class RecordModeTests(OrchestrationTestCase):
         self.assertEqual(rc, perf_gate.USAGE_ERROR_EXIT)  # 64 ≠ WARN 2
         self.assertEqual(runner.calls, 0)
 
+    def test_record_runner_crash_exit_3_flag_removed(self):
+        # review F1：record 路径 runner 无法启动 → exit 3，且 wrap 在外层
+        # try/finally 内——flag 已 touch（跑前）但 finally 仍删（残留 flag
+        # 会让后续 gated 跑误入 record 模式）
+        flag_seen = []
+
+        def crashing():
+            flag_seen.append(self.flag_path.exists())
+            raise OSError("xcodebuild not found")
+        rc, _ = self._record(crashing)
+        self.assertEqual(rc, 3)
+        self.assertEqual(flag_seen, [True])  # crash 发生在 touch 之后
+        self.assertFalse(self.flag_path.exists())  # finally 删 flag
+        self.assertIn("could not be launched", self.err.getvalue())
+        self.assertEqual(self.out.getvalue(), "")  # 崩溃路径无 stdout 输出
+
+    def test_record_sessions_gt1_without_record_out_usage_error_64(self):
+        # review F4：N>1 无 --record-out → N 个候选 JSON 串联进 stdout，
+        # 不再是单一可解析文档（「重定向即得纯 JSON」静默失效）→ 用法错误 64
+        runner = FakeRunner(clean_record_log())
+        rc, _ = self._record(runner, sessions=2)  # 无 record_out
+        self.assertEqual(rc, perf_gate.USAGE_ERROR_EXIT)
+        self.assertEqual(runner.calls, 0)  # 跑前即拒
+        self.assertIn("--record-out", self.err.getvalue())
+        self.assertFalse(self.flag_path.exists())
+
 
 class CliExitCodeMatrixTests(OrchestrationTestCase):
     """集成注记 #1（用法错误 ≠ WARN 2）+ #3（退出码矩阵钉死）。"""
@@ -1016,6 +1098,12 @@ class CliExitCodeMatrixTests(OrchestrationTestCase):
         rc, _, _ = self._run_main(["--record", "--sessions", "0"],
                                   runner=FakeRunner(""))
         self.assertEqual(rc, 64)
+        # review F4：--sessions N>1 缺 --record-out → 64（N 个候选串联进
+        # stdout 不再是单一可解析文档）
+        rc, _, err = self._run_main(["--record", "--sessions", "2"],
+                                    runner=FakeRunner(""))
+        self.assertEqual(rc, 64)
+        self.assertIn("--record-out", err)
 
     def test_help_exits_zero(self):
         with self.assertRaises(SystemExit) as cm:

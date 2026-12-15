@@ -370,6 +370,11 @@ def replay(log_path: Path, baseline_path: Path | None = None) -> int:
 # - 重试有界（默认 ≤2 次、间隔默认 30s；仅 CONTAMINATED/NOISY 重试——
 #   R1：FAIL 永不重试）；每次重试整跑重放；耗尽 → 保留最后判定 +
 #   retry-exhausted 注记（A1：方法学不许说谎凑绿）。
+# - runner 无法启动（xcodebuild 缺失 / OSError / 超时；TimeoutExpired ⊂
+#   SubprocessError）→ exit 3（R2 harness 错误；review F1——未捕获异常会
+#   以 exit 1 收场，那是 FAIL-REGRESSION 的退出码，harness 错误不得伪装
+#   成性能回归）。xcodebuild 单跑带宽限超时（_XCODEBUILD_TIMEOUT_S，
+#   review F2：宁宽勿紧，误超时本身即假红机制）。
 # - ps top-CPU 快照 = 脏判定 best-effort 归因证据（失败不致命）。
 # - 多 run 取最差（FAIL > WARN > PASS；UNATTRIBUTED 视 WARN）。
 # - 退出码（R2）：0=PASS、1=FAIL-REGRESSION、2=WARN-*、3=harness 错误；
@@ -384,6 +389,12 @@ XCODEBUILD_CMD = ["xcodebuild", "test",
                   "-scheme", "HandyBar",
                   "-only-testing:HandyBarKitTests/CoreMLPerfTests",
                   "CODE_SIGNING_ALLOWED=NO"]
+
+# xcodebuild 单跑超时（Task 4 review F2）：宽限值——最坏 3 attempt ≈ 90 min
+# < GitHub 360-min 默认 job timeout，且 ≥10× 典型 M2 Max build+test 余量。
+# 误超时本身即假红机制（地基②要消除的东西），宁宽勿紧。TimeoutExpired ⊂
+# SubprocessError → runner 调用点的 except 子句 → exit 3（review F1）。
+_XCODEBUILD_TIMEOUT_S = 1800.0
 
 # record 模式要求齐全的两个 gated label（缺任一 → 拒录，宁严勿松 #6）。
 RECORD_LABELS = ("perTilePrediction512", "wholeImage512x4")
@@ -542,7 +553,8 @@ def make_default_runner(log_path: Path, project_dir: Path):
     def runner() -> str:
         with open(log_path, "w", encoding="utf-8", errors="replace") as fh:
             subprocess.run(XCODEBUILD_CMD, stdout=fh, stderr=subprocess.STDOUT,
-                           cwd=str(project_dir), check=False)
+                           cwd=str(project_dir), check=False,
+                           timeout=_XCODEBUILD_TIMEOUT_S)
         return log_path.read_text(encoding="utf-8", errors="replace")
     return runner
 
@@ -573,7 +585,9 @@ def live_gate(runner, *, baseline_path: Path | None = None,
     ps 快照）。多 run 取最差（FAIL > WARN > PASS）。
 
     退出码（R2）：0=PASS、1=FAIL-REGRESSION、2=WARN-*（含 UNATTRIBUTED）、
-    3=harness 错误（零条可解析主行：模型 XCTSkip / 构建失败）。
+    3=harness 错误（零条可解析主行：模型 XCTSkip / 构建失败；runner 无法
+    启动：xcodebuild 缺失/OSError/超时——review F1，绝不允许未捕获异常以
+    exit 1 伪装成性能回归）。
 
     依赖注入（Step 3 单测无真实子进程）：runner: callable() -> str；
     probe: callable() -> state dict；sleep: callable(float)；
@@ -611,7 +625,16 @@ def live_gate(runner, *, baseline_path: Path | None = None,
     runs: list[PerfRun] = []
     verdicts: list[Verdict] = []
     while True:
-        text = runner()
+        try:
+            text = runner()
+        except (OSError, subprocess.SubprocessError) as exc:
+            # review F1：runner 无法启动（xcodebuild 缺失/不可启动/超时；
+            # TimeoutExpired ⊂ SubprocessError）→ harness 错误 exit 3（R2）。
+            # 未捕获异常会经 sys.exit(main()) 以 exit 1 收场——那是
+            # FAIL-REGRESSION 的退出码，harness 错误绝不允许伪装成性能回归。
+            print(f"harness error: xcodebuild could not be launched — "
+                  f"{exc}", file=err)
+            return 3
         runs = parse_perf_log(text)
         if not runs:
             print("harness error: no parseable [perf:<label>] main lines in "
@@ -740,9 +763,12 @@ def _v2_methodology_text(sessions: int) -> str:
         f"(load1/cpuBusy/thermal/memFree per measurement window, "
         f"state=clean) must ALL be clean; a dirty pre-probe or any dirty "
         f"gated sample rejects the recording (harness exit 3 — re-run on an "
-        f"idle machine). XCTest measure with iterationCount=2 → 3 timed "
-        f"invocations per label, preceded by one unmeasured warmup run "
-        f"(steady-state). medianMS/spreadRatio/samples/sampleStates are "
+        f"idle machine). XCTest measure with XCTMeasureOptions."
+        f"iterationCount=2 — the measured block is invoked iterationCount + "
+        f"1 times, recording 3 samples per gated label (matches the v1 "
+        f"baseline's iterations: 3 and the CoreMLPerfTests source comment); "
+        f"one unmeasured warmup run precedes measurement, so every recorded "
+        f"sample is steady-state. medianMS/spreadRatio/samples/sampleStates are "
         f"recomputed by scripts/perf_gate.py from the per-sample lines "
         f"(authoritative — identical definition to the verdict engine, R6); "
         f"averageMS/bestMS/worstMS kept for trends. Gate: the harness judges "
@@ -827,7 +853,9 @@ def record_mode(runner, *, baseline_path: Path, sessions: int = 1,
     会误入 record 模式）。record 模式无重试：脏 → 拒，不凑数（A1）。
 
     退出码：0=录制成功；3=harness 拒录/错误（预探测不净 / 样本脏或证据
-    缺失 / 零条可解析主行 / 基线不可用）；64=sessions 非法。
+    缺失 / 零条可解析主行 / 基线不可用 / runner 无法启动——review F1）；
+    64=用法错误（sessions < 1；sessions > 1 缺 --record-out——review F4：
+    N 个候选串联进 stdout 不再是单一可解析文档）。
     """
     out = out if out is not None else sys.stdout
     err = err if err is not None else sys.stderr
@@ -836,6 +864,14 @@ def record_mode(runner, *, baseline_path: Path, sessions: int = 1,
     if sessions < 1:
         print(f"[record] usage error: sessions must be ≥ 1 (got {sessions})",
               file=err)
+        return USAGE_ERROR_EXIT
+    if sessions > 1 and record_out is None:
+        # review F4：N>1 无 --record-out 会把 N 个候选 JSON 串联打到 stdout
+        # ——不再是单一可解析文档，「重定向即得纯 JSON」静默失效 → 用法
+        # 错误 64（集成注记 #1 的用法错误类）。
+        print(f"[record] usage error: --sessions {sessions} (>1) requires "
+              f"--record-out DIR — N candidates would concatenate into an "
+              f"unparseable single stdout document", file=err)
         return USAGE_ERROR_EXIT
     if repo_root is None:
         repo_root = Path(__file__).resolve().parents[1]
@@ -855,7 +891,9 @@ def record_mode(runner, *, baseline_path: Path, sessions: int = 1,
 
     try:
         for i in range(sessions):
-            # 预探测净 → 才跑（session 0 的预探测 = 整场净窗口门禁，#6）
+            # 每 session 独立预探测 + 独立净门禁（#6）：任一 session 预探测
+            # 不净 → 该 session 跑前拒录 exit 3（省墙钟）；不存在「整场一次
+            # 门禁」——session i 的 recordedState 就是它自己的预探测快照
             try:
                 pre_state = probe()
             except Exception as exc:  # noqa: BLE001 — best-effort 探测
@@ -872,7 +910,15 @@ def record_mode(runner, *, baseline_path: Path, sessions: int = 1,
                   f"({_format_probe(pre_state)})", file=err)
             flag_path.parent.mkdir(parents=True, exist_ok=True)
             flag_path.touch()
-            text = runner()
+            try:
+                text = runner()
+            except (OSError, subprocess.SubprocessError) as exc:
+                # review F1：同 live_gate——runner 无法启动 → exit 3。此 wrap
+                # 在外层 try/finally 内：return 3 仍触发 finally 删 flag
+                # （否则残留 flag 会让后续 gated 跑误入 record 模式）。
+                print(f"harness error: xcodebuild could not be launched — "
+                      f"{exc}", file=err)
+                return 3
             runs = parse_perf_log(text)
             records = parse_record_lines(text)
             if not runs:
@@ -975,6 +1021,11 @@ def main(argv: list | None = None, *, runner=None, probe=None, sleep=None,
     if args.record and args.sessions < 1:
         print(f"harness usage error: --sessions must be ≥ 1 (got "
               f"{args.sessions})", file=sys.stderr)
+        return USAGE_ERROR_EXIT
+    if args.record and args.sessions > 1 and args.record_out is None:
+        # review F4：N 个候选串联进 stdout 不再是单一可解析文档 → 用法错误
+        print(f"harness usage error: --sessions {args.sessions} (>1) "
+              f"requires --record-out DIR", file=sys.stderr)
         return USAGE_ERROR_EXIT
     baseline_path = (Path(args.baseline) if args.baseline
                      else repo_root / "Fixtures" / "perf-baseline.json")
