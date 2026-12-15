@@ -23,15 +23,17 @@ import UniformTypeIdentifiers
 /// Scale handling: 4 is native; 2 upscales 4x (tiles planned at 4x) and then
 /// Lanczos-downsamples the merged canvas by 0.5; any other factor throws
 /// `.unsupportedScale`. Memory profile (verified against `TileProcessor.process`,
-/// corrected 2026-12-14 — an earlier note here undercounted ~24×): the 4x
-/// blend keeps ~24 bytes per canvas pixel live at once — weightSum (4) +
-/// channelSum (16) + output canvas (4) — and the canvas is 16× the input
-/// pixels at 4x, so ≈384 B/input pixel (≈388 including the decoded source):
-/// ~4.7 GB at 12 MP, ~9.3 GB at 24 MP, ~19.4 GB at 50 MP. The queue's soft
-/// warning only fires above 50 MP (`UpscaleLimits`), so typical
-/// below-threshold inputs (a 24 MP phone photo ≈9.3 GB) can exhaust RAM on
-/// low-memory machines — a known Phase 1 limitation (recorded in the Phase 1
-/// spec §6); the streaming/per-tile blend that removes it is Phase 2 backlog.
+/// updated 2026-12-15 — Phase 2 地基① band blend landed): `process` now
+/// accumulates in horizontal bands (`bandH` input rows at a time) instead of
+/// whole-canvas buffers — source (4 B/input pixel) + output canvas (64) +
+/// band-local Float buffers (~20 @ bandH 256) + bounded carry-over cache
+/// (worst case ~+5–17) ≈ 78–105 B/input pixel @ scale 4 (the old full-canvas
+/// 384 B/input pixel profile is retired). A 24 MP photo now peaks at ~2.6–2.7
+/// GB resident (measured, `TileProcessorMemoryTests`; the old profile was
+/// ~9.3 GB) — it fits an 8 GB machine. The queue's soft warning fires above
+/// 30 MP (`UpscaleLimits`). The former Phase 1 memory limitation (Phase 1
+/// spec §6) is resolved by Phase 2 地基① — see
+/// `docs/superpowers/specs/2026-12-14-handybar-phase2-streaming-blend-design.md`.
 public final class CoreMLEngine: ProgressReportingUpscaleEngine, @unchecked Sendable {
     /// The converted models are fixed at 512×512 input / 4x output.
     static let modelSide = 512

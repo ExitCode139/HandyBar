@@ -187,5 +187,5 @@ protocol ToolModule {
 2. **MIT 许可**：✅ 已确认。
 3. **v1 模型集**：✅ 已确认三模型（§5.3 表格）：x4plus fp16 + anime_6B 随包捆绑，x4v3 按需下载；全部 BSD-3 官方权重、自行转换，不用社区微调模型。
 4. **Apple Developer 账号**：✅ 未就绪 → Phase 0 走**无签名本地开发**；Developer ID 签名 + 公证 + Sparkle 作为独立里程碑后补；模型 Releases 仓库可先建（公开下载不依赖签名）。
-5. **输入格式与尺寸上限**：✅ 按提案：PNG/JPEG/HEIC/TIFF/WebP（ImageIO 可解码即可），无硬分辨率上限，>50MP 软警告。
+5. **输入格式与尺寸上限**：✅ 按提案：PNG/JPEG/HEIC/TIFF/WebP（ImageIO 可解码即可），无硬分辨率上限，>30MP 软警告。
 6. **本地化**：✅ day 1 中英双语（String Catalog），第一个 commit 引入本地化基建。

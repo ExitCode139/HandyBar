@@ -115,7 +115,7 @@ Phase 0（菜单栏壳 + 模块系统 + 设置 + Sparkle 骨架 + CI/测试骨�
 ## 6. 阈值与参数（builder 实测调优，测试钉死行为）
 
 - Tiling：tile 512，overlap/pad 16–32px，反射填充，线性混合权重（主规格 §5.3 明示参数留给 builder）。
-- 内存剖面（final whole-branch review 注 2026-12-14，修正）：`TileProcessor.process` 的全画布线性混合三块分配同时存活——weightSum（4 B/canvas px）+ channelSum（16 B）+ 输出画布（4 B）= ~24 B/canvas px；4x 画布 = 16× 输入像素 → **~384 B/输入像素**（含源图 4 B ≈ 388）：12 MP ≈ 4.7 GB、24 MP ≈ 9.3 GB、50 MP ≈ 19.4 GB。>50MP 软警告（`UpscaleLimits`）只覆盖超大图——**阈值以下的典型输入（如 24 MP 手机照片 ≈ 9.3 GB）在低内存机器上可能无警告地 swap 耗尽或被内存击杀**。记录为 Phase 1 已知限制（owner 机 64 GB 内存不受影响）；流式/逐 tile 混合的结构性修复列入 Phase 2 backlog（入场券 = 本节数字）；50MP 阈值本身可再议（owner 决策项）。
+- 内存剖面（final whole-branch review 注 2026-12-14，修正；**2026-12-15 已解决——Phase 2 地基① band blend**）：Phase 1 的 `TileProcessor.process` 全画布线性混合曾占用 **~384 B/输入像素**（weightSum 4 + channelSum 16 + 输出画布 4 B/canvas px × 16，含源图 ≈388）：12 MP ≈ 4.7 GB、24 MP ≈ 9.3 GB、50 MP ≈ 19.4 GB——当时 >50MP 软警告（`UpscaleLimits`）只覆盖超大图，阈值以下的典型输入（如 24 MP 手机照片 ≈ 9.3 GB）在低内存机器上可能无警告地 swap 耗尽或被内存击杀。**已解决**：Phase 2 地基① 把混合改为带内累积（~90 B/输入像素，实测 resident 峰值 ~2.6–2.7 GB @ 24MP），输出逐位一致；软警告阈值同步 50MP → 30MP（`UpscaleLimits`）。详见 `docs/superpowers/specs/2026-12-14-handybar-phase2-streaming-blend-design.md`。
 - Parity：PSNR ≥ 45dB（fp32 对照）或 SSIM ≥ 0.98（fp16）——主规格 §6.1 已定，精确判定方式（逐 tile/整图/seam）builder 定。
 - 性能基线：Phase 1 收口时记录每 tile/整图耗时基准；后续 CI 对比，超基线 X% 警告（X 在实施计划中定）。
 - 队列并发度：默认值 builder 定（建议 1–2，ANE 单实例场景）。
@@ -127,7 +127,7 @@ Tiling 精确参数、parity 精确判定口径、进度回调签名细节、下
 ## 8. Owner 决策记录
 
 - **2026-12-13**：UI 形态 = **A 独立窗口**（brainstorming 会话拍板；B 面板内切换否决）。
-- 承接主规格 §9：三模型集（x4plus/anime_6B 捆绑 + x4v3 按需）、五输入格式（PNG/JPEG/HEIC/TIFF/WebP，>50MP 软警告）、MIT、day-1 中英双语、无签名起步、官方权重自行转换、模型放自有 GitHub Releases。
+- 承接主规格 §9：三模型集（x4plus/anime_6B 捆绑 + x4v3 按需）、五输入格式（PNG/JPEG/HEIC/TIFF/WebP，>30MP 软警告）、MIT、day-1 中英双语、无签名起步、官方权重自行转换、模型放自有 GitHub Releases。
 - 仓库已确认为**公开**（github.com/ExitCode139/HandyBar），Releases 下载与未来 Sparkle feed 可用公开 URL。
 - **2026-12-13**（builder check 后拍板）：转换与发布分工 = **agent 转换 + parity 验证，Release 发布交接 owner**（§4.2.7）。
 - **2026-12-13**（builder check 后拍板）：fp16 精度回退 = **fp16 先行、按模型 fp32 回退；fp32 仍不达标视为 bug 停下排查，不调阈值**（§4.2.8）。

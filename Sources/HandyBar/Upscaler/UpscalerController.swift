@@ -152,7 +152,7 @@ final class UpscalerController: ObservableObject {
     var isRunning: Bool { queue.items.contains { $0.state == .running } }
     var queuedCount: Int { queue.items.filter { $0.state == .queued }.count }
 
-    /// Inline soft-warning visibility: any queued/running item over 50 MP
+    /// Inline soft-warning visibility: any queued/running item over 30 MP
     /// (approved mockup frame 5 — non-blocking, Start stays enabled).
     var softWarningActive: Bool {
         queue.items.contains { ($0.state == .queued || $0.state == .running) && $0.softWarning }

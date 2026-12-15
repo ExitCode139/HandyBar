@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// The standalone upscaler window — implemented from the owner-approved
 /// interaction spec (docs/design/upscale-window-v1.html, frames 1–5):
 /// empty state (queue merged into it), files-queued state, running state,
-/// mixed-results state, and the >50 MP soft warning.
+/// mixed-results state, and the >30 MP soft warning.
 struct UpscalerWindowView: View {
     @EnvironmentObject private var upscaler: UpscalerController
     @State private var showFileImporter = false
@@ -22,7 +22,7 @@ struct UpscalerWindowView: View {
             if upscaler.queue.items.isEmpty {
                 DropZoneView { showFileImporter = true }
             }
-            // >50 MP soft warning: inline, non-blocking (frame 5).
+            // >30 MP soft warning: inline, non-blocking (frame 5).
             if upscaler.softWarningActive {
                 SoftWarningBarView(pixelCount: upscaler.softWarningPixelCount)
             }
@@ -131,7 +131,7 @@ struct DropZoneView: View {
 
 // MARK: - Soft warning (frame 5)
 
-/// Inline yellow bar for >50 MP inputs: warns about slowness, never blocks.
+/// Inline yellow bar for >30 MP inputs: warns about slowness, never blocks.
 struct SoftWarningBarView: View {
     let pixelCount: Int?
 

@@ -71,7 +71,7 @@ public final class BatchQueue: ObservableObject {
     /// - Parameter storeURL: JSON queue state is written here atomically on
     ///   every state change. Missing/corrupt content at init yields an empty
     ///   queue (never a crash, never a retry loop).
-    /// - Parameter pixelSizeProvider: Seam for the >50MP soft warning; defaults
+    /// - Parameter pixelSizeProvider: Seam for the >30MP soft warning; defaults
     ///   to header-only probing via `UpscaleLimits.pixelSize(of:)`.
     public init(engineFactory: @escaping (String) throws -> ProgressReportingUpscaleEngine,
                 storeURL: URL,
