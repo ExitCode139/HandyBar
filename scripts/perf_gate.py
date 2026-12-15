@@ -16,8 +16,10 @@ XCTAssertLessThan 语义一致）：
   无 [perf-sample:] 样本证据 → WARN-UNATTRIBUTED
 
 median/spread/dirtyFrac 由样本行**重算**（权威）；主行 medianMS/spreadRatio/
-dirtyFrac/hint 字段仅作展示。gateLimit = gateStat(entry) × toleranceMultiplier，
-本任务固定 mean-based（schema v1→averageMS；版本感知归 Task 3）。
+dirtyFrac/hint 字段仅作展示。gateLimit = gate_stat_ms(entry, schema_version)
+× toleranceMultiplier，门禁来源版本感知（Task 3-Py）：schema v1→averageMS，
+v2→medianMS（C2）。R6：判定运行统计量恒为 harness 重算的样本 median
+（verdict_for_run），不随 schema 版本变化——版本感知只约束门禁限值来源。
 
 Python 3 仅 stdlib（C4）；无头可跑（C3）。
 """
@@ -179,31 +181,91 @@ def should_retry(verdict: Verdict, retries_used: int,
 
 
 # ---------------------------------------------------------------------------
-# --replay CLI（报告格式 Task 4 编排复用；零可解析主行 → exit 3，R3 裁决）
+# 基线读取（Task 3-Py）：schema 版本感知门禁来源
 # ---------------------------------------------------------------------------
 
-def _load_baseline(path: Path):
+class BaselineError(Exception):
+    """基线文件缺失/不可读、JSON 坏、schemaVersion 不支持、v2 缺必需字段。"""
+
+
+_SUPPORTED_SCHEMA_VERSIONS = (1, 2)
+
+
+def load_baseline(path: str | Path) -> dict:
+    """读取 perf 基线文件并返回其 dict；任何不可用情形抛 BaselineError。
+
+    抛错情形：文件缺失/不可读、JSON 坏、顶层非对象、schemaVersion 非整数
+    或不在受支持范围（1..2；基线比代码新 → re-record）、v2 但某 entry 缺
+    medianMS（v2 门禁统计量是 medianMS，缺它门禁无法计算 → re-record）。
+    schemaVersion 缺失 → 视为 1（C2：旧版本文件不算漂移，否则 v1 门禁
+    当场失效）。toleranceMultiplier 等其余字段原样保留，由调用方取用。
+    """
     try:
         with open(path, encoding="utf-8") as fh:
             data = json.load(fh)
-        if isinstance(data, dict):
-            return data
-    except (OSError, ValueError):
-        pass
-    return None
+    except OSError as exc:
+        raise BaselineError(f"cannot read baseline {path}: {exc}") from exc
+    except ValueError as exc:  # json.JSONDecodeError ⊂ ValueError
+        raise BaselineError(f"baseline {path} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise BaselineError(f"baseline {path} must be a JSON object")
+    raw_version = data.get("schemaVersion", 1)
+    try:
+        schema_version = int(raw_version)
+    except (TypeError, ValueError):
+        raise BaselineError(
+            f"baseline {path}: schemaVersion {raw_version!r} is not an "
+            f"integer") from None
+    if schema_version not in _SUPPORTED_SCHEMA_VERSIONS:
+        raise BaselineError(
+            f"baseline {path}: schemaVersion {schema_version} unsupported "
+            f"(supported: {_SUPPORTED_SCHEMA_VERSIONS}) — re-record the "
+            f"baseline (Fixtures/perf-record.flag)")
+    if schema_version == 2:
+        for key, value in data.items():
+            if isinstance(value, dict) and "medianMS" not in value:
+                raise BaselineError(
+                    f"baseline {path}: schemaVersion 2 entry {key!r} is "
+                    f"missing medianMS — re-record the baseline "
+                    f"(Fixtures/perf-record.flag)")
+    return data
 
 
-def _gate_limit_ms(baseline, label: str):
-    """gateLimit = gateStat(entry) × toleranceMultiplier。本任务固定
-    mean-based（v1→averageMS；schema 版本感知归 Task 3）。基线缺失/该 entry
-    不可解析 → None（调用方判 WARN-UNATTRIBUTED）。"""
+def gate_stat_ms(entry: dict, schema_version: int) -> float:
+    """门禁限值统计量（C2）：schema v1 → averageMS；v2 → medianMS。
+
+    R6 辨析：本函数只选**门禁限值来源**；判定用的运行统计量恒为 harness
+    从样本行重算的 median（verdict_for_run 读 run.median_ms()），不随版本
+    变化。对 v1 基线，比较是「样本 median vs averageMS×tolerance」——有意
+    的过渡期混合统计量，由 FAIL-REGRESSION 的净窗口 + spread≤0.25 前提
+    保证公平（净且低 spread 时 median≈mean）。
+    entry 缺所需统计量 → KeyError；不支持的版本 → ValueError。
+    """
+    if schema_version == 1:
+        return float(entry["averageMS"])
+    if schema_version == 2:
+        return float(entry["medianMS"])
+    raise ValueError(f"unsupported schema version {schema_version} "
+                     f"(gate stat defined for v1/v2 only)")
+
+
+# ---------------------------------------------------------------------------
+# --replay CLI（报告格式 Task 4 编排复用；零可解析主行 → exit 3，R3 裁决）
+# ---------------------------------------------------------------------------
+
+def _gate_limit_ms(baseline, label: str, schema_version: int):
+    """gateLimit = gate_stat_ms(entry, schema_version) × toleranceMultiplier。
+
+    toleranceMultiplier 直接取基线文件的声明值——harness 不承载 Swift 侧
+    常量（1.25），也不重复其守卫；若两者漂移由 Swift 门禁暴露。基线缺失/
+    该 entry 不可解析/缺版本所需统计量 → None（调用方判 WARN-UNATTRIBUTED）。"""
     if baseline is None:
         return None
     entry = baseline.get(label)
     if not isinstance(entry, dict):
         return None
     try:
-        stat = float(entry["averageMS"])
+        stat = gate_stat_ms(entry, schema_version)
     except (KeyError, TypeError, ValueError):
         return None
     try:
@@ -242,13 +304,21 @@ def replay(log_path: Path, baseline_path: Path | None = None) -> int:
     if baseline_path is None:
         baseline_path = (Path(__file__).resolve().parents[1]
                          / "Fixtures" / "perf-baseline.json")
-    baseline = _load_baseline(baseline_path)
+    baseline = None
+    schema_version = 1
+    try:
+        baseline = load_baseline(baseline_path)
+        schema_version = int(baseline.get("schemaVersion", 1))
+    except BaselineError as exc:
+        # 基线缺失/不可解析 → 各 run 判 WARN-UNATTRIBUTED（输出格式契约）
+        print(f"harness warning: baseline unusable ({exc}) — runs will be "
+              f"judged WARN-UNATTRIBUTED", file=sys.stderr)
 
     verdicts: list[Verdict] = []
     width = max(len(r.label) for r in runs) + 1  # label + ':' 对齐
     print("== HandyBar perf gate (replay) ==")
     for run in runs:
-        gate = _gate_limit_ms(baseline, run.label)
+        gate = _gate_limit_ms(baseline, run.label, schema_version)
         if gate is None:
             verdict = "WARN-UNATTRIBUTED"  # 基线缺失/不可解析
             gate_str = "n/a"

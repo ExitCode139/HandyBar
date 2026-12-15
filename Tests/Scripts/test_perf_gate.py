@@ -4,11 +4,15 @@
 地基② Task 2：解析器（[perf:<label>] 主行 + [perf-sample:<label>] 样本行，
 输出格式契约与 Swift 测试侧共享）、判定引擎（判定表 §5，严格 > 比较）、
 重试策略（R1：FAIL 永不重试）、median/spread/dirtyFrac 重算。
+Task 3-Py：基线 schema v2 读取（load_baseline）+ 版本感知门禁来源
+（gate_stat_ms：v1→averageMS，v2→medianMS）。
 
 纯 stdlib unittest，无模型、无子进程，CI 可跑。
 Run with: python3 -m unittest discover -s Tests/Scripts
 """
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -212,6 +216,111 @@ class MathTests(unittest.TestCase):
         self.assertAlmostEqual(run.median_ms(), 0.0)
         self.assertAlmostEqual(run.spread_ratio(), 0.0)
         self.assertAlmostEqual(run.dirty_frac(), 0.0)
+
+
+class BaselineReaderTests(unittest.TestCase):
+    """Task 3-Py：基线 schema v2 读取 + 版本感知 gate_stat_ms。
+
+    v2 基线一律在测试内合成（临时目录），真实 v1 文件
+    Fixtures/perf-baseline.json 只读、永不修改。R6：版本感知只约束
+    门禁限值来源（gate_stat_ms）；判定运行统计量恒为 harness 重算的
+    样本 median（verdict_for_run），不随版本变化。
+    """
+
+    def _write_baseline(self, data: dict) -> Path:
+        """把 dict 写入临时目录的 perf-baseline.json，返回路径。"""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        path = Path(tmp.name) / "perf-baseline.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def test_load_baseline_v1_ok(self):
+        # v1：mean 统计量；schemaVersion 缺失也视为 1（C2：旧文件不算漂移）
+        v1 = {
+            "schemaVersion": 1,
+            "toleranceMultiplier": 1.25,
+            "perTilePrediction512": {
+                "iterations": 3, "averageMS": 1072.38,
+                "bestMS": 878.08, "worstMS": 1235.78},
+        }
+        baseline = perf_gate.load_baseline(self._write_baseline(v1))
+        self.assertEqual(baseline["schemaVersion"], 1)
+        entry = baseline["perTilePrediction512"]
+        self.assertAlmostEqual(perf_gate.gate_stat_ms(entry, 1), 1072.38)
+        # 无 schemaVersion 键 → 读取不报错（调用方 .get(..., 1) 视为 v1）
+        no_version = {k: v for k, v in v1.items() if k != "schemaVersion"}
+        baseline2 = perf_gate.load_baseline(self._write_baseline(no_version))
+        self.assertNotIn("schemaVersion", baseline2)
+        self.assertAlmostEqual(
+            perf_gate.gate_stat_ms(baseline2["perTilePrediction512"], 1),
+            1072.38)
+
+    def test_load_baseline_v2_ok(self):
+        # v2：median 统计量（entry 同时保留 averageMS 供趋势/展示）
+        v2 = {
+            "schemaVersion": 2,
+            "toleranceMultiplier": 1.25,
+            "perTilePrediction512": {
+                "iterations": 3, "averageMS": 1072.38,
+                "bestMS": 878.08, "worstMS": 1235.78,
+                "medianMS": 1072.42, "spreadRatio": 0.045},
+        }
+        baseline = perf_gate.load_baseline(self._write_baseline(v2))
+        self.assertEqual(baseline["schemaVersion"], 2)
+        entry = baseline["perTilePrediction512"]
+        self.assertAlmostEqual(perf_gate.gate_stat_ms(entry, 2), 1072.42)
+
+    def test_load_baseline_v3_rejected(self):
+        # 版本不支持（>2）→ BaselineError（基线比代码新 → re-record）
+        path = self._write_baseline({
+            "schemaVersion": 3,
+            "perTilePrediction512": {
+                "iterations": 3, "averageMS": 1072.38,
+                "bestMS": 878.08, "worstMS": 1235.78,
+                "medianMS": 1072.42},
+        })
+        with self.assertRaises(perf_gate.BaselineError):
+            perf_gate.load_baseline(path)
+
+    def test_load_baseline_v2_missing_median_rejected(self):
+        # v2 但 entry 缺 medianMS → BaselineError（门禁无法计算）
+        path = self._write_baseline({
+            "schemaVersion": 2,
+            "perTilePrediction512": {
+                "iterations": 3, "averageMS": 1072.38,
+                "bestMS": 878.08, "worstMS": 1235.78},  # 无 medianMS
+        })
+        with self.assertRaises(perf_gate.BaselineError):
+            perf_gate.load_baseline(path)
+
+    def test_load_baseline_missing_file_raises(self):
+        # 文件缺失 / JSON 坏 / 顶层非对象 → BaselineError
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        with self.assertRaises(perf_gate.BaselineError):
+            perf_gate.load_baseline(Path(tmp.name) / "no-such-file.json")
+        bad_json = Path(tmp.name) / "bad.json"
+        bad_json.write_text("{ not valid json", encoding="utf-8")
+        with self.assertRaises(perf_gate.BaselineError):
+            perf_gate.load_baseline(bad_json)
+        not_object = Path(tmp.name) / "list.json"
+        not_object.write_text("[1, 2, 3]", encoding="utf-8")
+        with self.assertRaises(perf_gate.BaselineError):
+            perf_gate.load_baseline(not_object)
+
+    def test_gate_stat_version_aware(self):
+        # 同一 entry：v1 取 averageMS，v2 取 medianMS（C2）
+        entry = {"iterations": 3, "averageMS": 1072.38,
+                 "bestMS": 878.08, "worstMS": 1235.78,
+                 "medianMS": 1075.0}
+        self.assertAlmostEqual(perf_gate.gate_stat_ms(entry, 1), 1072.38)
+        self.assertAlmostEqual(perf_gate.gate_stat_ms(entry, 2), 1075.0)
+        # 不支持的版本 → ValueError；v2 entry 缺 medianMS → KeyError
+        with self.assertRaises(ValueError):
+            perf_gate.gate_stat_ms(entry, 3)
+        with self.assertRaises(KeyError):
+            perf_gate.gate_stat_ms({"averageMS": 1072.38}, 2)
 
 
 if __name__ == "__main__":
