@@ -194,11 +194,15 @@ _SUPPORTED_SCHEMA_VERSIONS = (1, 2)
 def load_baseline(path: str | Path) -> dict:
     """读取 perf 基线文件并返回其 dict；任何不可用情形抛 BaselineError。
 
-    抛错情形：文件缺失/不可读、JSON 坏、顶层非对象、schemaVersion 非整数
-    或不在受支持范围（1..2；基线比代码新 → re-record）、v2 但某 entry 缺
-    medianMS（v2 门禁统计量是 medianMS，缺它门禁无法计算 → re-record）。
-    schemaVersion 缺失 → 视为 1（C2：旧版本文件不算漂移，否则 v1 门禁
-    当场失效）。toleranceMultiplier 等其余字段原样保留，由调用方取用。
+    抛错情形：文件缺失/不可读、JSON 坏、顶层非对象、schemaVersion 无法
+    int() 强转（"1"/1.0/True 可接受，浮点截断）或不在受支持范围（1..2；
+    基线比代码新 → re-record）、v2 但某 perf entry 缺 medianMS（v2 门禁
+    统计量是 medianMS，缺它门禁无法计算 → re-record）。medianMS 检查只
+    针对 perf entry——带 averageMS 的 dict（v1/v2 perf entry 恒有，record
+    行契约）；recordedState/recordingProtocol 等元数据 dict（Task 4
+    --record 输出，设计 §6.3）无 averageMS，不参与检查。schemaVersion
+    缺失 → 视为 1（C2：旧版本文件不算漂移，否则 v1 门禁当场失效）。
+    toleranceMultiplier 等其余字段原样保留，由调用方取用。
     """
     try:
         with open(path, encoding="utf-8") as fh:
@@ -223,9 +227,14 @@ def load_baseline(path: str | Path) -> dict:
             f"baseline (Fixtures/perf-record.flag)")
     if schema_version == 2:
         for key, value in data.items():
-            if isinstance(value, dict) and "medianMS" not in value:
+            # 只查 perf entry：v1/v2 的 perf entry 恒带 averageMS（record 行
+            # 契约）；recordedState/recordingProtocol 等元数据 dict（Task 4
+            # --record 输出，设计 §6.3）无 averageMS → 天然跳过。标签无关，
+            # 无需已知标签白名单。
+            if (isinstance(value, dict) and "averageMS" in value
+                    and "medianMS" not in value):
                 raise BaselineError(
-                    f"baseline {path}: schemaVersion 2 entry {key!r} is "
+                    f"baseline {path}: schemaVersion 2 perf entry {key!r} is "
                     f"missing medianMS — re-record the baseline "
                     f"(Fixtures/perf-record.flag)")
     return data

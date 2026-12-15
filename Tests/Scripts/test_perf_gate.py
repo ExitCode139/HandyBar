@@ -271,6 +271,41 @@ class BaselineReaderTests(unittest.TestCase):
         entry = baseline["perTilePrediction512"]
         self.assertAlmostEqual(perf_gate.gate_stat_ms(entry, 2), 1072.42)
 
+    def test_load_baseline_v2_metadata_dicts_accepted(self):
+        # CASE A（review 修复回归）：Task 4 --record 产出的 v2 基线带顶层
+        # 元数据 dict recordedState/recordingProtocol（设计 §6.3），它们无
+        # medianMS 也不是 perf entry——不得被误拒。检查只落在带 averageMS
+        # 的 perf entry 上；同文件里真缺 medianMS 的 entry 仍须被拒
+        # （见 test_load_baseline_v2_missing_median_rejected）。
+        v2 = {
+            "schemaVersion": 2,
+            "methodologyVersion": 2,
+            "toleranceMultiplier": 1.25,
+            "recordedState": {"load1": 0.85, "memFreePercent": 42.1,
+                              "thermal": "nominal", "probes": "swift+py"},
+            "recordingProtocol": {"sessions": 1, "measureIterations": 2,
+                                  "warmup": 1, "cleanWindowRequired": True},
+            "perTilePrediction512": {
+                "iterations": 3, "averageMS": 1072.38,
+                "bestMS": 878.08, "worstMS": 1235.78,
+                "medianMS": 1072.42, "spreadRatio": 0.045},
+            "wholeImage512x4": {
+                "iterations": 3, "averageMS": 8199.89,
+                "bestMS": 8192.70, "worstMS": 8211.14,
+                "medianMS": 8199.90, "spreadRatio": 0.012},
+        }
+        baseline = perf_gate.load_baseline(self._write_baseline(v2))
+        self.assertEqual(baseline["schemaVersion"], 2)
+        # 元数据 dict 原样保留（调用方身份守卫取用），不被校验剔除
+        self.assertEqual(baseline["recordedState"]["thermal"], "nominal")
+        self.assertTrue(baseline["recordingProtocol"]["cleanWindowRequired"])
+        # 门禁统计量照常从 perf entry 取 medianMS
+        self.assertAlmostEqual(
+            perf_gate.gate_stat_ms(baseline["perTilePrediction512"], 2),
+            1072.42)
+        self.assertAlmostEqual(
+            perf_gate.gate_stat_ms(baseline["wholeImage512x4"], 2), 8199.90)
+
     def test_load_baseline_v3_rejected(self):
         # 版本不支持（>2）→ BaselineError（基线比代码新 → re-record）
         path = self._write_baseline({
