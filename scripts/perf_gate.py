@@ -74,6 +74,11 @@ class PerfRun:
     best_ms: float
     worst_ms: float
     samples: list[Sample]  # 可为空（老格式日志 → UNATTRIBUTED）
+    # ③ Minor#5 加固：主行 iterations 字段 → 期望样本数。解析出的样本数
+    # 与之不符 = 证据不完整（坏样本行被静默跳过会缩小 dirtyFrac 分母，
+    # 可能把 WARN 翻成假 PASS——A1 禁止）→ verdict 走 UNATTRIBUTED。
+    # 老格式日志无此字段 → None → 不启用该守护（向后兼容）。
+    expected_samples: int | None = None
 
     def median_ms(self) -> float:
         """样本 ms 的中位数；偶数样本取中间两数平均。空样本 → 0.0。"""
@@ -117,14 +122,15 @@ def parse_perf_log(text: str) -> list[PerfRun]:
     """
     runs: list[PerfRun] = []
     staged: list[Sample] = []
-    pending: tuple | None = None  # (label, average_ms, best_ms, worst_ms)
+    pending: tuple | None = None  # (label, average_ms, best_ms, worst_ms, expected_samples)
 
     def flush() -> None:
         nonlocal staged, pending
         if pending is not None:
             runs.append(PerfRun(label=pending[0], average_ms=pending[1],
                                 best_ms=pending[2], worst_ms=pending[3],
-                                samples=staged))
+                                samples=staged,
+                                expected_samples=pending[4]))
             staged = []
             pending = None
 
@@ -156,9 +162,14 @@ def parse_perf_log(text: str) -> list[PerfRun]:
         if label in _RESERVED_MAIN_LABELS:
             continue
         kv = _parse_kv(m.group("body"))
+        expected: int | None = None
+        try:
+            expected = int(kv["iterations"])
+        except (KeyError, ValueError):
+            pass  # 老格式日志无 iterations → 不启用证据完整性守护
         try:
             fields = (label, float(kv["averageMS"]),
-                      float(kv["bestMS"]), float(kv["worstMS"]))
+                      float(kv["bestMS"]), float(kv["worstMS"]), expected)
         except (KeyError, ValueError):
             flush()  # 不可解析主行：收束前一个 run，本行跳过
             continue
@@ -173,6 +184,12 @@ def verdict_for_run(run: PerfRun, gate_limit_ms: float, *,
                     dirty_frac_limit: float = 1.0 / 3.0) -> Verdict:
     """判定表（设计 §5），precedence 自上而下；比较一律严格 >。"""
     if not run.samples:
+        return "WARN-UNATTRIBUTED"
+    if (run.expected_samples is not None
+            and len(run.samples) != run.expected_samples):
+        # ③ Minor#5 加固：样本数与主行 iterations 不符 = 证据不完整
+        # （坏行被静默跳过会缩小 dirtyFrac 分母，可能把 WARN 翻成假
+        # PASS——A1 禁止）。残缺证据 → 诚实的 UNATTRIBUTED，不凑数。
         return "WARN-UNATTRIBUTED"
     if run.dirty_frac() > dirty_frac_limit:
         return "WARN-CONTAMINATED"

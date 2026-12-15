@@ -38,12 +38,13 @@ SAMPLE_LINE = ("[perf-sample:perTilePrediction512] i=0 t=1765790400.5 "
                "thermal=nominal memFree=42.1")
 
 
-def make_run(label, sample_specs):
+def make_run(label, sample_specs, expected=None):
     """sample_specs: list of (ms, state) → PerfRun with staged samples."""
     return perf_gate.PerfRun(
         label=label, average_ms=0.0, best_ms=0.0, worst_ms=0.0,
         samples=[perf_gate.Sample(index=i, ms=ms, state=state)
-                 for i, (ms, state) in enumerate(sample_specs)])
+                 for i, (ms, state) in enumerate(sample_specs)],
+        expected_samples=expected)
 
 
 class ParseTests(unittest.TestCase):
@@ -180,6 +181,49 @@ class VerdictTests(unittest.TestCase):
         run = perf_gate.parse_perf_log(MAIN_LINE)[0]
         self.assertEqual(perf_gate.verdict_for_run(run, 1340.5),
                          "WARN-UNATTRIBUTED")
+
+    def test_verdict_evidence_incomplete_unattributed(self):
+        # ③ Minor#5 加固：期望 3 样本（主行 iterations=3）但只解析出 2 条
+        # （坏行被静默跳过）→ dirtyFrac 分母缩小可能把 WARN 翻成假 PASS
+        # → 证据不完整，诚实 UNATTRIBUTED（A1：不拿残缺证据凑绿）
+        run = make_run("perTilePrediction512",
+                       [(1000.0, "clean"), (1000.0, "clean")], expected=3)
+        self.assertEqual(perf_gate.verdict_for_run(run, 2000.0),
+                         "WARN-UNATTRIBUTED")
+
+    def test_verdict_evidence_incomplete_beats_contaminated(self):
+        # 部分证据 + 已解析样本含脏 → 仍 UNATTRIBUTED（守护先于 dirty_frac：
+        # 残缺证据下脏比例本身不可信，不做半截归因）
+        run = make_run("perTilePrediction512",
+                       [(1000.0, "dirty"), (1000.0, "clean")], expected=3)
+        self.assertEqual(perf_gate.verdict_for_run(run, 2000.0),
+                         "WARN-UNATTRIBUTED")
+
+    def test_verdict_evidence_complete_normal(self):
+        # expected 3 = 解析 3 → 守护不触发，常规判定（PASS）
+        run = make_run("perTilePrediction512",
+                       [(1000.0, "clean"), (1000.0, "clean"), (1000.0, "clean")],
+                       expected=3)
+        self.assertEqual(perf_gate.verdict_for_run(run, 2000.0), "PASS")
+
+    def test_verdict_legacy_no_expected_field(self):
+        # 老日志（无 iterations 字段 → expected=None）→ 守护不启用，旧行为
+        run = make_run("perTilePrediction512",
+                       [(1000.0, "clean"), (1000.0, "clean")])
+        self.assertEqual(perf_gate.verdict_for_run(run, 2000.0), "PASS")
+
+    def test_parse_extracts_expected_samples(self):
+        # ③ Minor#5 加固：主行 iterations=3 → expected_samples=3
+        run = perf_gate.parse_perf_log(MAIN_LINE)[0]
+        self.assertEqual(run.expected_samples, 3)
+
+    def test_parse_old_format_no_iterations(self):
+        # 老格式主行（无 iterations 字段）→ expected_samples=None →
+        # 证据完整性守护不启用（向后兼容 --replay 老日志）
+        old = ("[perf:perTilePrediction512] averageMS=1072.4 "
+               "bestMS=1050.1 worstMS=1098.2")
+        run = perf_gate.parse_perf_log(old)[0]
+        self.assertIsNone(run.expected_samples)
 
 
 class RetryPolicyTests(unittest.TestCase):
