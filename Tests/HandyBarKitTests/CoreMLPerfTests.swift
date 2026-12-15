@@ -290,11 +290,12 @@ final class CoreMLPerfTests: XCTestCase {
 
     /// Loads + validates the baseline for a gated run. Returns nil in record
     /// mode (no gate). Throws `BaselineConfigError` when the baseline file is
-    /// missing, its tolerance drifted, or it was recorded for a different
-    /// model/compute configuration, so the caller can XCTFail + return early
-    /// (before `measure`). The identity guards keep the gate honest: a
-    /// baseline recorded under another configuration must never silently
-    /// gate this one (review 2026-12-14, Minor #2).
+    /// missing, its tolerance drifted, it was recorded for a different
+    /// model/compute configuration, or its methodology version is newer than
+    /// this code supports (地基② Task 3-Swift), so the caller can XCTFail +
+    /// return early (before `measure`). The identity guards keep the gate
+    /// honest: a baseline recorded under another configuration must never
+    /// silently gate this one (review 2026-12-14, Minor #2).
     private static func loadValidatedBaseline(recordMode: Bool) throws -> PerfBaseline? {
         guard !recordMode else { return nil }
         let loaded = try loadBaseline()
@@ -306,6 +307,20 @@ final class CoreMLPerfTests: XCTestCase {
         }
         guard loaded.computeUnits == "cpuAndGPU" else { // mirrors MLComputeUnits.cpuAndGPU — the configuration the gated tests run with (shipped since 2026-12-14)
             throw BaselineConfigError("baseline recorded with computeUnits \(loaded.computeUnits), but the gated tests run .cpuAndGPU (the shipped configuration) — re-record the baseline")
+        }
+        // 地基② methodologyVersion guard (R5, dangerous direction only): a
+        // v1 file has no field → 1; old versions are NOT drift and must pass
+        // (C2: v1 keeps gating until 地基③ records v2). Only a baseline
+        // genuinely NEWER than this code (bv > 2) or a v2 baseline missing
+        // medianMS is rejected.
+        let bv = loaded.methodologyVersion ?? 1   // v1 文件无字段 → 1；C2：旧版本不算漂移
+        guard bv <= 2 else {
+            throw BaselineConfigError("baseline methodologyVersion \(bv) exceeds the code's supported version 2 — re-record the baseline (Fixtures/perf-record.flag)")
+        }
+        if loaded.schemaVersion == 2 {
+            guard loaded.perTilePrediction512.medianMS != nil, loaded.wholeImage512x4.medianMS != nil else {
+                throw BaselineConfigError("schemaVersion 2 baseline missing medianMS in one or more entries — re-record")
+            }
         }
         return loaded
     }
@@ -319,9 +334,18 @@ final class CoreMLPerfTests: XCTestCase {
 
     private struct PerfEntry: Codable {
         let iterations: Int
-        let averageMS: Double
+        let averageMS: Double // R3: the gated assertion keeps using averageMS for BOTH v1 and v2 entries
         let bestMS: Double
         let worstMS: Double
+        // 地基② schema v2 optional fields: a v1 baseline file has no such
+        // keys → nil (Codable's synthesized decoder uses decodeIfPresent for
+        // optionals, so the v1 file decodes unchanged). v2 entries (recorded
+        // in 地基③) carry the robust stats; averageMS is retained there too
+        // for trend display and the R3 gate.
+        let medianMS: Double?
+        let spreadRatio: Double?
+        let samples: [Double]?
+        let sampleStates: [String]?
     }
 
     private struct PerfBaseline: Codable {
@@ -335,6 +359,9 @@ final class CoreMLPerfTests: XCTestCase {
         let fixture: String
         let toleranceMultiplier: Double
         let methodology: String
+        // 地基②: absent in v1 files → nil; readers treat it as 1 via
+        // `?? 1` (R5/C2 — an old-version baseline is NOT drift).
+        let methodologyVersion: Int?
         let perTilePrediction512: PerfEntry
         let wholeImage512x4: PerfEntry
     }
