@@ -74,10 +74,17 @@ enum ThermalBand: String { case nominal, fair, serious, critical
     }
 }
 
-/// 净窗口判据初值（R2；③校准时复核）：load1 < 2.0 ∧ cpuBusy < 25% ∧
-/// thermal == .nominal ∧ memFree > 15%。
+/// 样本级净窗口判据（③ 2026-12-15 校准，owner 批准）：load1 < 2.5 ∧
+/// cpuBusy < 25% ∧ thermal == .nominal ∧ memFree > 15%。
+/// 校准依据（R2 初值 load1 < 2.0 的实测误拒）：wholeImage512x4 自身持续
+/// 负载（~11.5s × 3 迭代 + warmup，合计 40-70s）把 1 分钟负载均值推至
+/// 2.07-2.13，长测试被系统性误判 dirty；同窗对照 strata 争用带样本
+/// load1 = 3.19-3.85（2026-12-14/15 事故）——2.5 在净窗（≤2.13）与争用
+/// 带（≥3.19）之间分离，两侧余量均有实测证据。其余三项不变。
+/// 注意：Python 侧预探测（perf_gate.py `_CLEAN_LOAD1_LIMIT`）保持 2.0——
+/// 点式前置门不受测试自身足迹影响，无需跟随校准。
 func isCleanWindow(_ s: MachineSample) -> Bool {
-    s.load1 < 2.0 && s.cpuBusyPercent < 25.0 && s.thermal == .nominal && s.memFreePercent > 15.0
+    s.load1 < 2.5 && s.cpuBusyPercent < 25.0 && s.thermal == .nominal && s.memFreePercent > 15.0
 }
 
 /// One measured iteration plus its machine-state attribution.
