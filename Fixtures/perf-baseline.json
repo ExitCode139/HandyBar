@@ -1,24 +1,61 @@
 {
-  "schemaVersion": 1,
-  "recordedAt": "2026-12-14T05:43:13Z",
-  "machine": "Apple M2 Max (Mac14,5, 12-core, 64GB)",
-  "macOS": "15.8.3 (24H241)",
+  "schemaVersion": 2,
+  "methodologyVersion": 2,
+  "recordedAt": "2026-12-15T12:21:20Z",
+  "machine": "Mac14,5",
+  "macOS": "15.8.3",
   "computeUnits": "cpuAndGPU",
   "modelID": "x4plus",
   "modelFileName": "RealESRGAN_x4plus.mlmodelc",
   "fixture": "512×512 in-code synthetic image (deterministic sine pattern, RGBA8; license-clean — no third-party assets)",
   "toleranceMultiplier": 1.25,
-  "methodology": "Recorded on the owner machine in record mode (Fixtures/perf-record.flag). XCTest measure with XCTMeasureOptions.iterationCount=2 → 3 timed invocations; one additional unmeasured warmup run precedes measurement so the first-run program compile is excluded and every recorded sample is steady-state. per-tile = one [1,3,512,512] fp32 MLModel prediction (the dominant per-tile cost; CoreMLEngine.renderTile wraps exactly this). whole-image = the full CoreMLEngine.upscale pipeline: decode → single padded tile → predict → merge → 2048×2048 PNG encode. Model = RealESRGAN_x4plus.mlmodelc (fp32), computeUnits = .cpuAndGPU — the shipped configuration since 2026-12-14: the fp32 models cannot use the ANE, so the previous .cpuAndNeuralEngine baseline was CPU-only (~13× slower per tile); the GPU switch re-verified the parity/E2E PSNR gates (x4plus 84.2 dB, anime-6b 92.6 dB, both ≥ 45 dB). Gate: a gated run's measured average must stay under averageMS × toleranceMultiplier (the 「X 裁决值」, plan Task 10 Step 3). The baseline is bound to this hardware; CI runs the perf class warn-only (runner hardware differs).",
+  "recordedState": {
+    "load1": 1.7890625,
+    "memFreePercent": 62.471327951392,
+    "thermal": "nominal",
+    "probes": "swift+py"
+  },
+  "recordingProtocol": {
+    "sessions": 1,
+    "measureIterations": 2,
+    "warmup": 1,
+    "cleanWindowRequired": true
+  },
+  "methodology": "Recorded on the owner machine in record mode (Fixtures/perf-record.flag) under perf methodology v2, 1 independent session(s). Clean-window requirement (R1/A1 — never lie to force green): the Python pre-probe (load1 < 2.0, memFree% > 15, thermal == nominal) plus per-sample Swift-side state probes (load1/cpuBusy/thermal/memFree per measurement window, state=clean) must ALL be clean; a dirty pre-probe or any dirty gated sample rejects the recording (harness exit 3 — re-run on an idle machine). XCTest measure with XCTMeasureOptions.iterationCount=2 — the measured block is invoked iterationCount + 1 times, recording 3 samples per gated label (matches the v1 baseline's iterations: 3 and the CoreMLPerfTests source comment); one unmeasured warmup run precedes measurement, so every recorded sample is steady-state. medianMS/spreadRatio/samples/sampleStates are recomputed by scripts/perf_gate.py from the per-sample lines (authoritative — identical definition to the verdict engine, R6); averageMS/bestMS/worstMS kept for trends. Gate: the harness judges a run's recomputed sample median against medianMS × toleranceMultiplier (v2 median-based gate; v1 baselines gate on averageMS — C2; the XCTest in-test assertion stays average-based, R3). Sessions are independent candidates for the owner to pick/merge during transcription. The baseline is bound to this hardware; CI runs the perf class warn-only (runner hardware differs).",
   "perTilePrediction512": {
     "iterations": 3,
-    "averageMS": 1072.38,
-    "bestMS": 878.08,
-    "worstMS": 1235.78
+    "averageMS": 881.19,
+    "bestMS": 880.56,
+    "worstMS": 882.17,
+    "medianMS": 880.8,
+    "spreadRatio": 0.002,
+    "samples": [
+      882.2,
+      880.8,
+      880.6
+    ],
+    "sampleStates": [
+      "clean",
+      "clean",
+      "clean"
+    ]
   },
   "wholeImage512x4": {
     "iterations": 3,
-    "averageMS": 8199.89,
-    "bestMS": 8192.70,
-    "worstMS": 8211.14
+    "averageMS": 11240.54,
+    "bestMS": 11193.83,
+    "worstMS": 11288.25,
+    "medianMS": 11239.5,
+    "spreadRatio": 0.008,
+    "samples": [
+      11193.8,
+      11239.5,
+      11288.2
+    ],
+    "sampleStates": [
+      "clean",
+      "clean",
+      "clean"
+    ]
   }
 }
