@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""HandyBar perf 归因 harness — 纯核心（地基② Task 2）。
+
+解析 [perf:<label>] 主行与 [perf-sample:<label>] 样本行（输出格式契约与
+Swift 测试侧共享，两侧不得漂移），实现判定表（设计 §5）、重试策略（R1：
+FAIL 永不重试）与 --replay CLI。编排跑批（重试循环、xcresult 捕获、flag
+处理）归 Task 4，本模块只含纯函数 + 重放入口。
+
+判定 precedence（自上而下；比较一律严格 >，等于门限 = PASS，与 XCTest
+XCTAssertLessThan 语义一致）：
+
+  1. dirtyFrac > 1/3       → WARN-CONTAMINATED（可重试）
+  2. spread > 0.25         → WARN-NOISY（可重试）
+  3. median > gateLimit    → FAIL-REGRESSION（永不重试 — R1）
+  4. 其余                  → PASS
+  无 [perf-sample:] 样本证据 → WARN-UNATTRIBUTED
+
+median/spread/dirtyFrac 由样本行**重算**（权威）；主行 medianMS/spreadRatio/
+dirtyFrac/hint 字段仅作展示。gateLimit = gateStat(entry) × toleranceMultiplier，
+本任务固定 mean-based（schema v1→averageMS；版本感知归 Task 3）。
+
+Python 3 仅 stdlib（C4）；无头可跑（C3）。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+Verdict = str  # "PASS" | "FAIL-REGRESSION" | "WARN-CONTAMINATED" | "WARN-NOISY" | "WARN-UNATTRIBUTED"
+
+EXIT_CODES = {"PASS": 0, "FAIL-REGRESSION": 1,
+              "WARN-CONTAMINATED": 2, "WARN-NOISY": 2, "WARN-UNATTRIBUTED": 2}
+
+_MAIN_RE = re.compile(r"^\[perf:(?P<label>[^\]\s]+)\]\s*(?P<body>.*)$")
+_SAMPLE_RE = re.compile(r"^\[perf-sample:(?P<label>[^\]\s]+)\]\s*(?P<body>.*)$")
+_KV_RE = re.compile(r"([A-Za-z_]\w*)=(\S+)")
+# [perf:record] / [perf:verdict-hint] 是保留前缀，永不作为主行解析
+_RESERVED_MAIN_LABELS = frozenset({"record", "verdict-hint"})
+_RETRYABLE = frozenset({"WARN-CONTAMINATED", "WARN-NOISY"})
+# 多 run 取最差的严重度排序（FAIL > WARN > PASS）；退出码映射见 replay()
+_SEVERITY = {"PASS": 0, "WARN-CONTAMINATED": 1, "WARN-NOISY": 1,
+             "WARN-UNATTRIBUTED": 1, "FAIL-REGRESSION": 2}
+
+
+@dataclass(frozen=True)
+class Sample:
+    index: int
+    ms: float
+    state: str
+    t: float = 0.0
+
+
+@dataclass(frozen=True)
+class PerfRun:
+    label: str
+    average_ms: float
+    best_ms: float
+    worst_ms: float
+    samples: list[Sample]  # 可为空（老格式日志 → UNATTRIBUTED）
+
+    def median_ms(self) -> float:
+        """样本 ms 的中位数；偶数样本取中间两数平均。空样本 → 0.0。"""
+        if not self.samples:
+            return 0.0
+        vals = sorted(s.ms for s in self.samples)
+        n = len(vals)
+        mid = n // 2
+        if n % 2:
+            return vals[mid]
+        return (vals[mid - 1] + vals[mid]) / 2.0
+
+    def spread_ratio(self) -> float:
+        """(worst − best) / median，全部取自样本行。空样本 → 0.0。"""
+        if not self.samples:
+            return 0.0
+        med = self.median_ms()
+        if med <= 0.0:
+            return 0.0
+        lo = min(s.ms for s in self.samples)
+        hi = max(s.ms for s in self.samples)
+        return (hi - lo) / med
+
+    def dirty_frac(self) -> float:
+        """state==dirty 的样本占比。空样本 → 0.0。"""
+        if not self.samples:
+            return 0.0
+        return sum(1 for s in self.samples if s.state == "dirty") / len(self.samples)
+
+
+def _parse_kv(body: str) -> dict:
+    return dict(_KV_RE.findall(body))
+
+
+def parse_perf_log(text: str) -> list[PerfRun]:
+    """解析 [perf:<label>] 主行 + [perf-sample:<label>] 样本行。
+
+    忽略 [perf-trend:…]、[perf:record]、[perf:verdict-hint] 及其余一切行。
+    主行缺 averageMS/bestMS/worstMS → 该行不可解析（跳过）。样本行按契约
+    紧跟同 label 主行之后；孤儿样本行（无对应主行）忽略。
+    """
+    runs: list[PerfRun] = []
+    staged: list[Sample] = []
+    pending: tuple | None = None  # (label, average_ms, best_ms, worst_ms)
+
+    def flush() -> None:
+        nonlocal staged, pending
+        if pending is not None:
+            runs.append(PerfRun(label=pending[0], average_ms=pending[1],
+                                best_ms=pending[2], worst_ms=pending[3],
+                                samples=staged))
+            staged = []
+            pending = None
+
+    for raw in text.splitlines():
+        line = raw.strip()
+        m = _SAMPLE_RE.match(line)
+        if m:
+            if pending is not None and m.group("label") == pending[0]:
+                kv = _parse_kv(m.group("body"))
+                try:
+                    ms = float(kv["ms"])
+                    state = kv["state"]
+                except (KeyError, ValueError):
+                    continue
+                try:
+                    index = int(kv["i"])
+                except (KeyError, ValueError):
+                    index = len(staged)
+                try:
+                    t = float(kv.get("t", "0"))
+                except ValueError:
+                    t = 0.0
+                staged.append(Sample(index=index, ms=ms, state=state, t=t))
+            continue
+        m = _MAIN_RE.match(line)
+        if not m:
+            continue
+        label = m.group("label")
+        if label in _RESERVED_MAIN_LABELS:
+            continue
+        kv = _parse_kv(m.group("body"))
+        try:
+            fields = (label, float(kv["averageMS"]),
+                      float(kv["bestMS"]), float(kv["worstMS"]))
+        except (KeyError, ValueError):
+            flush()  # 不可解析主行：收束前一个 run，本行跳过
+            continue
+        flush()
+        pending = fields
+    flush()
+    return runs
+
+
+def verdict_for_run(run: PerfRun, gate_limit_ms: float, *,
+                    spread_limit: float = 0.25,
+                    dirty_frac_limit: float = 1.0 / 3.0) -> Verdict:
+    """判定表（设计 §5），precedence 自上而下；比较一律严格 >。"""
+    if not run.samples:
+        return "WARN-UNATTRIBUTED"
+    if run.dirty_frac() > dirty_frac_limit:
+        return "WARN-CONTAMINATED"
+    if run.spread_ratio() > spread_limit:
+        return "WARN-NOISY"
+    if run.median_ms() > gate_limit_ms:
+        return "FAIL-REGRESSION"
+    return "PASS"
+
+
+def should_retry(verdict: Verdict, retries_used: int,
+                 max_retries: int = 2) -> bool:
+    """仅 CONTAMINATED/NOISY 且未达上限 → True。R1：FAIL 永不重试。"""
+    if verdict not in _RETRYABLE:
+        return False
+    return retries_used < max_retries
+
+
+# ---------------------------------------------------------------------------
+# --replay CLI（报告格式 Task 4 编排复用；零可解析主行 → exit 3，R3 裁决）
+# ---------------------------------------------------------------------------
+
+def _load_baseline(path: Path):
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _gate_limit_ms(baseline, label: str):
+    """gateLimit = gateStat(entry) × toleranceMultiplier。本任务固定
+    mean-based（v1→averageMS；schema 版本感知归 Task 3）。基线缺失/该 entry
+    不可解析 → None（调用方判 WARN-UNATTRIBUTED）。"""
+    if baseline is None:
+        return None
+    entry = baseline.get(label)
+    if not isinstance(entry, dict):
+        return None
+    try:
+        stat = float(entry["averageMS"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    try:
+        mult = float(baseline.get("toleranceMultiplier", 1.25))
+    except (TypeError, ValueError):
+        mult = 1.25
+    return stat * mult
+
+
+def _samples_summary(run: PerfRun) -> str:
+    counts = {"clean": 0, "dirty": 0}
+    for s in run.samples:
+        if s.state in counts:
+            counts[s.state] += 1
+    parts = [f"{state}×{counts[state]}" for state in ("clean", "dirty")
+             if counts[state]]
+    return " ".join(parts) if parts else "none"
+
+
+def replay(log_path: Path, baseline_path: Path | None = None) -> int:
+    """解析日志 → 对每个 run 用基线算 gateLimit → 打判定报告 → 返回最差
+    退出码（严重度 FAIL > WARN > PASS：含 FAIL → 1，含 WARN → 2，全 PASS → 0）。
+    零条可解析主行（模型 XCTSkip / 构建失败）→ exit 3 + 明确消息，与
+    「跑了但无法归因」区分（R3 裁决）。"""
+    try:
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        print(f"harness error: cannot read {log_path}: {exc}", file=sys.stderr)
+        return 3
+    runs = parse_perf_log(text)
+    if not runs:
+        print(f"harness error: no parseable [perf:<label>] main lines in "
+              f"{log_path} — perf tests never ran (model XCTSkip / build "
+              f"failure)", file=sys.stderr)
+        return 3
+    if baseline_path is None:
+        baseline_path = (Path(__file__).resolve().parents[1]
+                         / "Fixtures" / "perf-baseline.json")
+    baseline = _load_baseline(baseline_path)
+
+    verdicts: list[Verdict] = []
+    width = max(len(r.label) for r in runs) + 1  # label + ':' 对齐
+    print("== HandyBar perf gate (replay) ==")
+    for run in runs:
+        gate = _gate_limit_ms(baseline, run.label)
+        if gate is None:
+            verdict = "WARN-UNATTRIBUTED"  # 基线缺失/不可解析
+            gate_str = "n/a"
+        else:
+            verdict = verdict_for_run(run, gate)
+            gate_str = f"{gate:.1f}ms"
+        verdicts.append(verdict)
+        if run.samples:
+            stats = (f"median={run.median_ms():.1f}ms gate={gate_str} "
+                     f"spread={run.spread_ratio():.3f} "
+                     f"dirtyFrac={run.dirty_frac():.2f}")
+        else:
+            stats = (f"average={run.average_ms:.1f}ms gate={gate_str} "
+                     f"spread=n/a dirtyFrac=n/a")
+        print(f"{run.label + ':':<{width}} {verdict:<17} {stats} "
+              f"samples={_samples_summary(run)}")
+    worst_severity = max(_SEVERITY[v] for v in verdicts)
+    return {0: 0, 1: 2, 2: 1}[worst_severity]
+
+
+def main(argv: list | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="HandyBar perf 归因 harness（纯核心；编排跑批归 Task 4）。")
+    parser.add_argument("--replay", metavar="LOGFILE", required=True,
+                        help="重放存盘的 perf 日志并给出归因判定报告")
+    args = parser.parse_args(argv)
+    return replay(Path(args.replay))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
