@@ -1,7 +1,7 @@
 # HandyBar 地基②：perf 方法学鲁棒化 —— 短设计
 
 - 日期：2026-12-15
-- 状态：**草稿，待 owner 批准**（HARD-GATE：批准前不写代码、不进 writing-plans）
+- 状态：**owner 已批准（2026-12-15）**——方案 C + R1-R7 裁决全数核可，进入 writing-plans
 - 前序：Phase 2 地基①（流式混合）已合并推送（`main` @ `109896a`）；地基②规格来源 = Phase 2 设计文档 §「② perf 方法学鲁棒化（另文短设计 + owner 对话）」
 - 分支：`phase2-perf-methodology`
 
