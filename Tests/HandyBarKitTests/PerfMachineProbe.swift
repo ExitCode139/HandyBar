@@ -45,8 +45,13 @@ struct CPUTicks {
     /// Δ(user+system+nice+idle)`. Ticks are cumulative since boot, so
     /// `later ≥ earlier` holds for genuine snapshots; if the window advanced
     /// no ticks (or the counters go backwards — a failed probe reports zeros)
-    /// busy% is undefined and reported as 0 rather than overflowing.
+    /// busy% is undefined and reported as 0. The `>=` guards run BEFORE the
+    /// subtractions, so the backwards case returns 0 instead of trapping on
+    /// Swift's trapping `-` (the verdict still relies on `probeOK`, A1);
+    /// `dTotal > 0` then guards the zero-window divide.
     static func busyPercent(from earlier: CPUTicks, to later: CPUTicks) -> Double {
+        guard later.busyTicks >= earlier.busyTicks,
+              later.totalTicks >= earlier.totalTicks else { return 0 }
         let dBusy = later.busyTicks - earlier.busyTicks
         let dTotal = later.totalTicks - earlier.totalTicks
         guard dTotal > 0 else { return 0 }
