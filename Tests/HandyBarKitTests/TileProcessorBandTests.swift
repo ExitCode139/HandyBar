@@ -82,6 +82,15 @@ final class TileProcessorBandTests: XCTestCase {
         return out
     }
 
+    /// Hex dump of ±8 bytes around `index` (clamped to the buffer) —
+    /// failure-localization context for the parity assertion, so a divergence
+    /// never requires dumping both full canvases.
+    private func hexContext(_ data: Data, at index: Int) -> String {
+        let lo = max(0, index - 8)
+        let hi = min(data.count, index + 9)
+        return (lo..<hi).map { String(format: "%02X", data[$0]) }.joined(separator: " ")
+    }
+
     /// Runs the reference and the band implementation on the same source with
     /// the same deterministic render, then asserts their output canvases are
     /// byte-for-byte identical.
@@ -117,9 +126,30 @@ final class TileProcessorBandTests: XCTestCase {
             }
 
         let shape = "\(width)×\(height) @ scale \(scale), texture \(texture), overlap \(overlap)"
-        XCTAssertEqual(band.count, reference.count,
-                       "canvas byte count differs (\(shape)): band \(band.count) vs reference \(reference.count)",
-                       file: file, line: line)
+        // Count guard first, with early return: a mismatch here must not also
+        // fire the byte assertion, or a future failure would dump both
+        // multi-megabyte canvases twice.
+        guard band.count == reference.count else {
+            XCTFail("canvas byte count differs (\(shape)): band \(band.count) vs reference \(reference.count)",
+                    file: file, line: line)
+            return
+        }
+        // Byte-for-byte comparison with first-differing-byte localization: on
+        // divergence, report the exact index + surrounding context bytes instead
+        // of letting XCTest dump both full canvases (up to ~12.8 MB each for
+        // the widest shape) — the parity guardian must stay triageable.
+        // (Zip2Sequence is a Sequence, not a Collection, so firstIndex is
+        // unavailable — enumerated().first(where:) short-circuits the same.)
+        if let firstDiff = zip(band, reference).enumerated().first(where: { $0.element.0 != $0.element.1 })?.offset {
+            let bandByte = String(format: "%02X", band[firstDiff])
+            let referenceByte = String(format: "%02X", reference[firstDiff])
+            XCTFail("canvas bytes differ (\(shape)): first differing byte at index \(firstDiff): band 0x\(bandByte) vs reference 0x\(referenceByte); context (±8 bytes) band [\(hexContext(band, at: firstDiff))] vs reference [\(hexContext(reference, at: firstDiff))] — band output is not bitwise identical to the full-canvas reference",
+                    file: file, line: line)
+            return
+        }
+        // Reached only when band and reference are byte-identical (any
+        // difference fails above with a localized message); kept as the
+        // literal full-canvas bitwise assertion.
         XCTAssertEqual(band, reference,
                        "canvas bytes differ (\(shape)): band output is not bitwise identical to the full-canvas reference",
                        file: file, line: line)
