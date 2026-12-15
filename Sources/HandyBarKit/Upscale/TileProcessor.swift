@@ -111,7 +111,10 @@ public enum TileProcessor {
         // one pair for the whole canvas. Memory profile @ scale 4: ~78–90
         // B/input pixel (source 4 + output canvas 64 + band buffers
         // 320·bandH/H ≈ 20 @ bandH 256, H 4000; the old full-canvas profile of
-        // 384 B/input pixel is retired).
+        // 384 B/input pixel is retired). The bounded carry-over cache adds a
+        // further worst-case ~+5–17 B/input pixel @ 24MP (bandH 256: up to
+        // `cacheCapacity` tiles' unconsumed core rows held, ≤ coreW·coreH·4 B
+        // each), so the honest upper bound is ~105 B/input pixel — still ≪ 384.
         let bandH = 256 // builder tuning value (spec §7): band buffer ≈ 320·bandH/H B/input pixel
         let bandRows = bandH * scale // canvas rows per full band
         var weightSum = [Float](repeating: 0, count: bandRows * canvasW)
