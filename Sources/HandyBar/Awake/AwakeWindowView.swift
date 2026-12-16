@@ -26,9 +26,9 @@ struct AwakeWindowView: View {
     @State private var pickerSelection: DurationOption = .indefinite
     /// 自定义分钟输入原文。
     @State private var customMinutes = ""
-    /// 自定义输入框是否展开（D1：用户选 custom 哨兵展开；成功提交收起；
-    /// 同步不会把它重新展开之外的路径打开——见 handlePickerChange 注记）。
-    @State private var showCustomInput = false
+    /// 输入框可见性 = picker 显示「自定义」⇔ 输入框可见（不变量，修复设计 D-F2）：
+    /// 提交后不收起（值留存即反馈）；关窗重开经 onAppear 同步自动展开并带出当前值。
+    private var showCustomInput: Bool { pickerSelection == .custom }
     /// 自定义输入是否非法（行内红色错误，不生效）。
     @State private var customError = false
 
@@ -87,6 +87,9 @@ struct AwakeWindowView: View {
                 TextField(LocalizedStringKey("awake.duration.custom.placeholder"),
                           text: $customMinutes)
                     .onSubmit { commitCustom() }
+                Text(LocalizedStringKey("awake.duration.custom.hint"))
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                 if customError {
                     Text(LocalizedStringKey("awake.duration.custom.error"))
                         .font(.caption)
@@ -144,17 +147,15 @@ struct AwakeWindowView: View {
         customError = false
         switch option {
         case .indefinite:
-            showCustomInput = false
             guard awake.selectedDuration != .indefinite else { return }
             awake.selectDuration(.indefinite)
         case .m30: applyPreset(30)
         case .m60: applyPreset(60)
         case .m120: applyPreset(120)
         case .custom:
-            // 注记：onChange 也会被 syncPickerSelection 的回写触发——
-            // 控制器持有非预设分钟时窗口重建会经此展开输入框（并带出
-            // 当前值），恰好给了用户编辑入口，无害。
-            showCustomInput = true
+            // 输入框可见性由 pickerSelection 派生（D-F2），此处无需动作；
+            // 重选同值场景（onChange 不触发）由派生值天然覆盖——卡死消失。
+            break
         }
     }
 
@@ -162,13 +163,12 @@ struct AwakeWindowView: View {
     /// pickerSelection 会再触发 onChange；无守卫时「激活中打开窗口」
     /// 会把定时倒计时重置为满时长）。
     private func applyPreset(_ minutes: Int) {
-        showCustomInput = false
         guard awake.selectedDuration != .minutes(minutes) else { return }
         awake.selectDuration(.minutes(minutes))
     }
 
-    /// D1 自定义提交：整数 ∈ 1...1440 → selectDuration + 清错误 + 收起
-    /// 输入；否则行内红色错误，不生效（控制器另有防御钳制，契约 §3）。
+    /// D1 自定义提交：整数 ∈ 1...1440 → selectDuration + 清错误；输入框
+    /// 保持可见（D-F2，值留存即反馈）；否则行内红色错误，不生效（控制器另有防御钳制，契约 §3）。
     private func commitCustom() {
         guard let minutes = Int(customMinutes.trimmingCharacters(in: .whitespaces)),
               (AwakeDuration.minMinutes...AwakeDuration.maxMinutes).contains(minutes) else {
@@ -177,13 +177,12 @@ struct AwakeWindowView: View {
         }
         customError = false
         awake.selectDuration(.minutes(minutes))
-        showCustomInput = false
     }
 
     /// 控制器状态 → picker 显示（控制器为真源）：激活中用 activeDuration，
     /// 未激活用 selectedDuration；非预设分钟落到 custom 哨兵并带出当前值。
-    /// 只写 pickerSelection / customMinutes，不主动收起输入框
-    /// （收起只发生在用户交互路径：提交成功 / 选预设）。
+    /// 只写 pickerSelection / customMinutes；输入框可见性由 pickerSelection
+    /// 派生（D-F2），同步无需管理收起。
     private func syncPickerSelection() {
         let duration: AwakeDuration
         if awake.isActive {

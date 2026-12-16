@@ -126,6 +126,24 @@
         }
       }
     },
+    "awake.duration.custom.hint" : {
+      "comment" : "Hint below the custom duration field: the value applies on Return.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press Return to apply."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按回车生效"
+          }
+        }
+      }
+    },
     "awake.duration.custom.placeholder" : {
       "comment" : "Placeholder of the custom-duration minutes field.",
       "extractionState" : "manual",
