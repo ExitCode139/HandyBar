@@ -241,6 +241,13 @@ final class ColorPickerSession: ObservableObject {
     /// （授权后系统要求重启 app——message 文案如实写明）。
     private static func showPermissionAlert() {
         NSApp.activate(ignoringOtherApps: true)
+        // 系统登记（owner 验收发现）：preflight（CGPreflightScreenCaptureAccess）
+        // 只检查不注册——不调 request，app 永远不会出现在「录屏与系统录音」
+        // 列表（该列表只显示请求过权限的 app），真实用户会同样卡死。request
+        // 触发系统登记/提示；系统自带去重（未做决定前不反复弹窗），重复调用
+        // 安全。返回值不分支：首次请求后恒为 false（授权须重启生效），引导
+        // 路径不变。
+        _ = CGRequestScreenCaptureAccess()
         let alert = NSAlert()
         alert.messageText = NSLocalizedString(
             "colorpicker.error.permission.message",
