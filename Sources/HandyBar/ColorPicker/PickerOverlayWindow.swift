@@ -1,0 +1,411 @@
+import AppKit
+import CoreGraphics
+import HandyBarKit
+import os
+
+// MARK: - 坐标换算（单一权威——Review Focus 1：坐标翻转是头号风险，全部换算集中在此）
+
+/// 覆盖层坐标换算的唯一出处。三套坐标系的关系：
+/// 1. **视图局部**（NSView，y 向上，原点左下）——事件/绘制用。
+/// 2. **AppKit 全局**（所有屏的公共坐标，y 向上，主屏左下 = (0,0)）——NSScreen.frame 所在空间。
+/// 3. **CG 全局 display space**（y 向下，主屏左上 = (0,0)）——引擎 captureRect / CapturedRegion
+///    原点 / SCScreenshot 的原生空间。
+/// 换算只在「视图→AppKit 全局」与「AppKit 全局→CG 全局」两步发生；进入 CG 空间后（缓冲、
+/// 引擎、origin）全程 y 向下，**不再有第二次翻转**。
+enum OverlayCoordinates {
+    /// AppKit 全局坐标顶边（所有屏 frame.maxY 的最大值）= CG 全局坐标的 y=0 线。
+    static var appKitGlobalTop: CGFloat {
+        NSScreen.screens.map(\.frame.maxY).max() ?? 0
+    }
+
+    /// AppKit 全局点（y 向上）→ CG 全局点（y 向下）：x 不变，y = top − y。
+    static func cgPoint(fromAppKitGlobal point: NSPoint) -> NSPoint {
+        NSPoint(x: point.x, y: appKitGlobalTop - point.y)
+    }
+
+    /// NSScreen.frame（AppKit 全局，y 向上）→ CG 全局 frame（y 向下）。
+    static func cgFrame(of screen: NSScreen) -> CGRect {
+        let top = appKitGlobalTop
+        return CGRect(x: screen.frame.minX, y: top - screen.frame.maxY,
+                      width: screen.frame.width, height: screen.frame.height)
+    }
+}
+
+// MARK: - 覆盖窗
+
+/// 每屏一个的透明覆盖窗：borderless、`.screenSaver` 级、非激活展示。
+/// 级别选择（记录）：`.screenSaver`（NSWindow.Level.screenSaver）——高于 .popUpMenu/.statusBar，
+/// 覆盖全部普通窗口；配合 collectionBehavior 的 .canJoinAllSpaces + .fullScreenAuxiliary
+/// 覆盖所有 Space（含全屏 app 之上）。
+/// key 状态说明（T6 关注）：非激活展示（orderFrontRegardless）下窗口不会成为 key window，
+/// mouseMoved/keyDown 的投递可能受限（详见 task-5 报告 concern）；鼠标点击（mouseDown）
+/// 不受影响——点击即激活 app 并使窗口成 key，此后 ESC/loupe 全通。
+final class PickerOverlayWindow: NSWindow {
+    /// borderless 窗默认不可成 key——放开（app 被点击激活后 keyDown/ESC 需要 key 态）；
+    /// 但绝不做 main 窗。
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+// MARK: - 覆盖视图（loupe + 交互）
+
+/// 覆盖内容视图：接收鼠标/键盘事件；loupe 放大像素 + hex 实时文本 + 模式提示。
+/// 解耦（Task 5 边界）：只经注入闭包与外界通信——
+/// - `onPick`：左键取到中心像素 → T6 接 controller.commit；
+/// - `requestCancel`：右键/ESC → 取消 + 销毁全部覆盖窗（controller 注入的包装：onCancel + dismiss）。
+/// T6 注意：注入闭包**不得强捕获 PickerOverlayController**（controller→window→view→闭包 会成环）。
+final class PickerOverlayView: NSView {
+    // 区域尺寸（builder 裁决）：21×21 pt（草图值），引擎按屏幕 backing scale 换算像素。
+    static let regionPoints = 21
+    /// loupe 显示尺寸（pt）：21pt 区域 → ~7.6× 放大。
+    static let loupePoints: CGFloat = 160
+    /// 截屏节流下限（秒）：mouseMoved 高频（60-120Hz），同步截屏会阻塞主线程——16ms 上限。
+    static let minCaptureInterval: TimeInterval = 0.016
+
+    private static let logger = Logger(subsystem: "com.exitcode139.handybar", category: "ColorPicker")
+
+    private let engine: ColorCaptureEngine
+    private let screenIndex: Int
+    private let onPick: (RGBA) -> Void
+    private let requestCancel: () -> Void
+
+    // 最近一次捕获（loupe 与点击取色**共用同一份缓冲**——设计 D2，纯派生无二次截屏）。
+    private var lastRegion: CapturedRegion?
+    private var loupeImage: NSImage?
+    private var lastCGGlobal: NSPoint = .zero
+    private var lastScale: CGFloat = 1
+    private var lastViewPoint: NSPoint = .zero
+    private var lastCaptureTime: TimeInterval?
+    private var didLogCaptureFailure = false
+
+    init(engine: ColorCaptureEngine, screenIndex: Int,
+         onPick: @escaping (RGBA) -> Void, requestCancel: @escaping () -> Void) {
+        self.engine = engine
+        self.screenIndex = screenIndex
+        self.onPick = onPick
+        self.requestCancel = requestCancel
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) not used — PickerOverlayView is code-constructed")
+    }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    // MARK: 事件
+
+    override func mouseMoved(with event: NSEvent) {
+        let viewPoint = convert(event.locationInWindow, from: nil)
+        lastViewPoint = viewPoint
+        let cgGlobal = Self.cgGlobal(of: viewPoint, windowFrame: window?.frame)
+        lastCGGlobal = cgGlobal ?? lastCGGlobal
+        captureIfDue(cgGlobal: lastCGGlobal, timestamp: event.timestamp)
+        needsDisplay = true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        switch event.buttonNumber {
+        case 0:  // 左键：中心像素 → onPick（T6 → controller.commit）
+            pickCenterPixel(at: event)
+        case 1:  // 右键：取消 + 销毁全部覆盖窗
+            requestCancel()
+        default:
+            break  // 中键等：忽略（覆盖层全收鼠标是本模块职责——设计 D1）
+        }
+    }
+
+    override func keyDown(with event: NSEvent) {
+        // kVK_Escape = 53（Carbon Events.h:270，0x35）——避免为此 import Carbon，钉字面值。
+        guard event.keyCode == 53 else {
+            super.keyDown(with: event)
+            return
+        }
+        requestCancel()
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .crosshair)  // 系统准星光标（设计 D1）
+    }
+
+    // MARK: 取色派生
+
+    private func pickCenterPixel(at event: NSEvent) {
+        let viewPoint = convert(event.locationInWindow, from: nil)
+        guard let cgGlobal = Self.cgGlobal(of: viewPoint, windowFrame: window?.frame) else { return }
+        // 无区域（如窗口刚出现、光标未动过 → 尚无 mouseMoved）→ 点击处同步补一次捕获
+        // （真实捕获，非伪造；设计 D2 的「共用捕获」仅指正常路径不重复截屏）。
+        if lastRegion == nil {
+            performCapture(cgGlobal: cgGlobal)
+        }
+        guard let region = lastRegion else {
+            Self.logger.error("left click: capture still unavailable — NOT fabricating a color (A1)")
+            return
+        }
+        guard let rgba = Self.pixelUnderCursor(region: region, cgGlobal: cgGlobal, scale: lastScale) else {
+            Self.logger.error("left click: cursor pixel derivation out of bounds — NOT fabricating (A1)")
+            return
+        }
+        onPick(rgba)
+    }
+
+    /// 区域局部像素派生（Review Focus 1 单点）：CG 全局点 → 缓冲索引。
+    /// region.originX/Y = 引擎收到的 rect 原点（CG 全局点）；缓冲 y 向下与 cgGlobal.y 向下
+    /// 同向——**无翻转**。floor 取像素格；偶数尺寸无正中格时取中右/中下格（index = ⌊n/2⌋ 侧）。
+    static func pixelUnderCursor(region: CapturedRegion, cgGlobal: NSPoint, scale: CGFloat) -> RGBA? {
+        let px = Int(floor((cgGlobal.x - Double(region.originX)) * scale))
+        let py = Int(floor((cgGlobal.y - Double(region.originY)) * scale))
+        return region.pixel(x: px, y: py)
+    }
+
+    // MARK: 捕获
+
+    private func captureIfDue(cgGlobal: NSPoint, timestamp: TimeInterval) {
+        if let last = lastCaptureTime, timestamp - last < Self.minCaptureInterval { return }
+        lastCaptureTime = timestamp
+        performCapture(cgGlobal: cgGlobal)
+    }
+
+    private func performCapture(cgGlobal: NSPoint) {
+        guard let screen = Self.currentScreen(screenIndex) else {
+            logOnceFailure("screen index \(screenIndex) unavailable")
+            lastRegion = nil
+            loupeImage = nil
+            return
+        }
+        let frame = OverlayCoordinates.cgFrame(of: screen)
+        guard frame.width >= CGFloat(Self.regionPoints),
+              frame.height >= CGFloat(Self.regionPoints) else {
+            logOnceFailure("screen smaller than \(Self.regionPoints)pt region")
+            return
+        }
+        // 光标为中心 21×21pt，钳到屏幕 CG frame（整数域；边缘处中心像素随之偏移，
+        // 派生按实际 origin 计算，不 trap）。
+        var originX = Int((cgGlobal.x - CGFloat(Self.regionPoints) / 2).rounded())
+        var originY = Int((cgGlobal.y - CGFloat(Self.regionPoints) / 2).rounded())
+        originX = min(max(originX, Int(frame.minX.rounded(.down))),
+                      Int(frame.maxX.rounded(.up)) - Self.regionPoints)
+        originY = min(max(originY, Int(frame.minY.rounded(.down))),
+                      Int(frame.maxY.rounded(.up)) - Self.regionPoints)
+        lastScale = screen.backingScaleFactor
+        lastCGGlobal = cgGlobal
+        guard let region = engine.captureRect(x: originX, y: originY,
+                                              width: Self.regionPoints, height: Self.regionPoints,
+                                              screen: screenIndex) else {
+            logOnceFailure("engine returned nil (capture failed — A1: no fabrication)")
+            lastRegion = nil
+            loupeImage = nil
+            return
+        }
+        lastRegion = region
+        loupeImage = Self.makeLoupeImage(from: region)
+    }
+
+    private func logOnceFailure(_ message: String) {
+        guard !didLogCaptureFailure else { return }
+        didLogCaptureFailure = true
+        Self.logger.error("overlay capture: \(message)")
+    }
+
+    /// 视图局部点 → CG 全局点（唯一换算链：view →（window.frame）→ AppKit 全局 → CG 全局）。
+    private static func cgGlobal(of viewPoint: NSPoint, windowFrame: NSRect?) -> NSPoint? {
+        guard let windowFrame else { return nil }
+        let appKitGlobal = NSPoint(x: windowFrame.minX + viewPoint.x,
+                                   y: windowFrame.minY + viewPoint.y)
+        return OverlayCoordinates.cgPoint(fromAppKitGlobal: appKitGlobal)
+    }
+
+    private static func currentScreen(_ index: Int) -> NSScreen? {
+        let screens = NSScreen.screens
+        guard screens.indices.contains(index) else { return nil }
+        return screens[index]
+    }
+
+    // MARK: 绘制
+
+    override func draw(_ dirtyRect: NSRect) {
+        // 背景全透明（设计：透明覆盖窗，无变暗层）——不绘制即透明。
+        drawHint()
+        guard let region = lastRegion, let loupe = loupeImage else { return }
+
+        let loupeRect = Self.loupeRect(forCursor: lastViewPoint, in: bounds)
+        // 最近邻放大（像素感）。像素来自同一 CapturedRegion 缓冲（纯派生——Review Focus 1）。
+        loupe.draw(in: loupeRect, from: NSRect(origin: .zero, size: loupe.size),
+                   operation: .sourceOver, fraction: 1.0, respectFlipped: true,
+                   hints: [.interpolation: NSImageInterpolation.none])
+        NSColor.white.setStroke()
+        let border = NSBezierPath(rect: loupeRect.insetBy(dx: 0.5, dy: 0.5))
+        border.lineWidth = 1
+        border.stroke()
+
+        // hex 实时文本：光标下像素——与点击提交同一派生函数（单一出处）。
+        if let rgba = Self.pixelUnderCursor(region: region, cgGlobal: lastCGGlobal, scale: lastScale) {
+            let labelRect = Self.hexLabelRect(around: loupeRect, in: bounds)
+            drawLabel(ColorHex.string(from: rgba), in: labelRect,
+                      fontSize: 14, weight: .semibold)
+        }
+    }
+
+    private func drawHint() {
+        // 键 colorpicker.mode.hint 由 T6 添加（计划裁决：中间态可接受——键缺失时运行期显示键名）。
+        let text = NSLocalizedString(
+            "colorpicker.mode.hint",
+            comment: "Overlay hint line: click copies the color under the cursor, Esc cancels."
+        )
+        let width: CGFloat = 320
+        let height: CGFloat = 28
+        let rect = NSRect(x: bounds.midX - width / 2, y: bounds.minY + 16,
+                          width: width, height: height)
+        drawLabel(text, in: rect, fontSize: 13, weight: .regular)
+    }
+
+    private func drawLabel(_ text: String, in rect: NSRect, fontSize: CGFloat, weight: NSFont.Weight) {
+        let path = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
+        NSColor.black.withAlphaComponent(0.72).setFill()
+        path.fill()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.monospacedSystemFont(ofSize: fontSize, weight: weight),
+            .foregroundColor: NSColor.white,
+        ]
+        let attributed = NSAttributedString(string: text, attributes: attributes)
+        let size = attributed.size()
+        attributed.draw(at: NSPoint(x: rect.midX - size.width / 2,
+                                    y: rect.midY - size.height / 2))
+    }
+
+    /// loupe 框位置：光标右上 24pt 偏移；越界翻转到另一侧并钳回屏内。
+    static func loupeRect(forCursor cursor: NSPoint, in bounds: NSRect) -> NSRect {
+        let size = loupePoints
+        let offset: CGFloat = 24
+        var x = cursor.x + offset
+        var y = cursor.y + offset  // 视图坐标 y 向上 → 右上
+        if x + size > bounds.maxX - 4 { x = cursor.x - offset - size }
+        if y + size > bounds.maxY - 4 { y = cursor.y - offset - size }
+        x = min(max(x, bounds.minX + 4), bounds.maxX - size - 4)
+        y = min(max(y, bounds.minY + 4), bounds.maxY - size - 4)
+        return NSRect(x: x, y: y, width: size, height: size)
+    }
+
+    /// hex 标签框：loupe 下方（空间不足则上方），钳回屏内。
+    static func hexLabelRect(around loupeRect: NSRect, in bounds: NSRect) -> NSRect {
+        let width: CGFloat = 120
+        let height: CGFloat = 26
+        var y = loupeRect.minY - height - 6
+        if y < bounds.minY + 4 { y = loupeRect.maxY + 6 }
+        var x = loupeRect.midX - width / 2
+        x = min(max(x, bounds.minX + 4), bounds.maxX - width - 4)
+        y = min(max(y, bounds.minY + 4), bounds.maxY - height - 4)
+        return NSRect(x: x, y: y, width: width, height: height)
+    }
+
+    /// CapturedRegion → loupe NSImage：行主序 RGBA → 字节缓冲 → CGImage（sRGB 显示用）。
+    /// 注：逐字节显式拼装（不依赖 RGBA struct 内存布局——Swift 不保证字段内存序）。
+    /// loupe 图像仅显示用（sRGB）；提交色值走 region.pixel() 原始字节（设计 §7.5 原始值裁决）。
+    private static func makeLoupeImage(from region: CapturedRegion) -> NSImage? {
+        guard region.width > 0, region.height > 0 else { return nil }
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(region.pixels.count * 4)
+        for p in region.pixels {
+            bytes.append(p.r)
+            bytes.append(p.g)
+            bytes.append(p.b)
+            bytes.append(p.a)
+        }
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData),
+              let colorSpace = CGColorSpace(name: CGColorSpace.sRGB),
+              let cgImage = CGImage(width: region.width, height: region.height,
+                                    bitsPerComponent: 8, bitsPerPixel: 32,
+                                    bytesPerRow: region.width * 4,
+                                    space: colorSpace,
+                                    bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                                    provider: provider, decode: nil,
+                                    shouldInterpolate: false, intent: .defaultIntent) else {
+            logger.error("loupe image creation failed (\(region.width)x\(region.height))")
+            return nil
+        }
+        return NSImage(cgImage: cgImage, size: NSSize(width: region.width, height: region.height))
+    }
+}
+
+// MARK: - 覆盖层生命周期控制器
+
+/// 每屏一个透明覆盖窗的 show/dismiss 生命周期（Task 5 独立件）。
+///
+/// T6 接线契约（记录）：
+/// - `requestPicking() == .entering` → `show()`；
+/// - `onPick` → `colorPicker.commit(_:)`（commit 后 isPicking=false → T6 观察 → `dismiss()`）；
+/// - `onCancel` → `colorPicker.cancel()`（覆盖窗自行 dismiss，见下）；
+/// - 右键/ESC 路径：视图调 `onCancel` 后**自行 dismiss 全部窗口**（brief：退出即销毁）；
+///   左键提交路径的销毁由 T6 观察 isPicking 驱动（取色即走，设计 D1）。
+/// - 注入闭包不得强捕获本 controller（见 PickerOverlayView 注释）。
+final class PickerOverlayController {
+    private static let logger = Logger(subsystem: "com.exitcode139.handybar", category: "ColorPicker")
+
+    private let engine: ColorCaptureEngine
+    private let onPick: (RGBA) -> Void
+    private let onCancel: () -> Void
+    private var windows: [PickerOverlayWindow] = []
+    private var isShowing = false
+
+    init(engine: ColorCaptureEngine, onPick: @escaping (RGBA) -> Void,
+         onCancel: @escaping () -> Void) {
+        self.engine = engine
+        self.onPick = onPick
+        self.onCancel = onCancel
+    }
+
+    /// 全部屏幕展示覆盖窗。**非激活**：orderFrontRegardless——不激活 app、不抢 key window
+    /// （brief 要求；LSUIElement 后台语义）。mouseMoved/keyDown 投递风险见 PickerOverlayWindow
+    /// 注释 + task-5 报告 concern（回退方案 = show() 内加一行 NSApp.activate，T6/owner 裁决）。
+    func show() {
+        guard !isShowing else { return }
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else {
+            Self.logger.error("show: no screens available")
+            return
+        }
+        // 窗口按 NSScreen.screens 顺序逐屏建——与引擎 captureRect 的 screen 索引约定一致
+        // （SCScreenCaptureEngine 坐标约定节）。
+        windows = screens.indices.map { index in
+            let screen = screens[index]
+            let window = PickerOverlayWindow(contentRect: screen.frame,
+                                             styleMask: .borderless,
+                                             backing: .buffered, defer: false)
+            window.level = .screenSaver
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.hasShadow = false
+            // 覆盖层必须收鼠标（设计 D1：全屏取色）——"只处理它处理的"由视图实现：
+            // 视图消费全部鼠标事件，其余穿透无意义（覆盖即拦截）。
+            window.ignoresMouseEvents = false
+            window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle,
+                                         .fullScreenAuxiliary]
+            window.isReleasedWhenClosed = false
+            window.acceptsMouseMovedEvents = true  // 显式请求鼠标移动事件（NSWindow(NSEvent)）
+            let view = PickerOverlayView(engine: engine, screenIndex: index,
+                                         onPick: onPick,
+                                         requestCancel: { [weak self] in
+                                             self?.onCancel()
+                                             self?.dismiss()
+                                         })
+            window.contentView = view
+            window.makeFirstResponder(view)
+            window.orderFrontRegardless()
+            return window
+        }
+        isShowing = true
+    }
+
+    /// 销毁全部覆盖窗（**幂等**）：先摘 contentView（释视图，视图持注入闭包），再关窗清数组——
+    /// 跨屏无泄漏（Review Focus 6）。
+    func dismiss() {
+        guard isShowing else { return }
+        for window in windows {
+            window.contentView = nil
+            window.orderOut(nil)
+            window.close()
+        }
+        windows = []
+        isShowing = false
+    }
+}
