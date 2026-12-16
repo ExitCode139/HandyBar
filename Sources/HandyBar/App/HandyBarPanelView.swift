@@ -94,6 +94,7 @@ struct HandyBarPanelView: View {
     private static let moduleWindowRouting: [String: String] = [
         "image-upscaler": "upscaler",
         "awake": "awake",
+        "color-picker": "color-picker",
     ]
 
     /// Tap action for available module rows: open the module's window and

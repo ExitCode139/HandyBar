@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 import HandyBarKit
 import os
 
@@ -9,6 +10,8 @@ struct HandyBarApp: App {
     @StateObject private var updates = UpdateController(checker: SparkleUpdater())
     @StateObject private var upscaler: UpscalerController
     @StateObject private var awake: AwakeController
+    @StateObject private var colorPicker: ColorPickerController
+    @StateObject private var colorPickerSession: ColorPickerSession
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -23,6 +26,21 @@ struct HandyBarApp: App {
         // awake 控制器（真实 IOPM 引擎）：app 生命周期——窗口关闭不影响
         // 激活态（语义边界 §5）；退出由 OS 回收断言，无 deinit 清理（D7）。
         _awake = StateObject(wrappedValue: AwakeController.live())
+        // ColorPicker live 依赖（Task 6）：真 SCScreenCaptureEngine + 标准
+        // UserDefaults 历史 + 通用粘贴板 copy（与调色板重复制共用单一写入
+        // 路径 ColorPickerSession.copyToPasteboard）。引擎一份实例共享给
+        // 控制器（preflight）与覆盖窗（捕获）。
+        let colorEngine = SCScreenCaptureEngine()
+        let colorHistory = ColorHistoryStore()
+        let colorController = ColorPickerController(
+            engine: colorEngine,
+            history: colorHistory,
+            copy: { ColorPickerSession.copyToPasteboard($0) }
+        )
+        _colorPicker = StateObject(wrappedValue: colorController)
+        // 会话接线（热键 + 覆盖窗生命周期 + isPicking 观察）——T5 契约。
+        _colorPickerSession = StateObject(
+            wrappedValue: ColorPickerSession(engine: colorEngine, controller: colorController))
     }
 
     var body: some Scene {
@@ -65,6 +83,17 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 360, height: 260)
 
+        // The standalone color-picker palette window（地基⑤ 设计 D3/G2）：
+        // 只承担历史回看/重复制/清空——取色本身走全局热键 + 覆盖窗
+        // （ColorPickerSession 接线）。注入 history（独立 ObservableObject，
+        // 网格观察其 entries）；重复制与控制器 copy 闭包共用
+        // ColorPickerSession.copyToPasteboard 单一写入路径。
+        Window(LocalizedStringKey("window.color-picker.title"), id: "color-picker") {
+            ColorPaletteWindow()
+                .environmentObject(colorPicker.history)
+        }
+        .defaultSize(width: 360, height: 420)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -94,9 +123,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 /// Menu bar label + launch hooks: with `HANDBAR_OPEN_UPSCALER=1` the upscaler
-/// window opens (and activates) at launch, and `HANDBAR_OPEN_AWAKE=1` does the
-/// same for the awake window — for UI tests and direct dev access, bypassing
-/// the "XCUITest can't click the menu bar icon" limitation. The two hooks are
+/// window opens (and activates) at launch, `HANDBAR_OPEN_AWAKE=1` does the
+/// same for the awake window, and `HANDBAR_OPEN_COLORPICKER=1` for the
+/// color-picker palette window — for UI tests and direct dev access, bypassing
+/// the "XCUITest can't click the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
 /// menu bar icon is shown (the label is what hosts it); that's the default
 /// setting.
@@ -129,8 +159,113 @@ struct MenuBarLabelView: View {
                 openWindow(id: "awake")
                 NSApp.activate(ignoringOtherApps: true)
             }
+            if environment["HANDBAR_OPEN_COLORPICKER"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_COLORPICKER=1 — opening the color-picker window at launch")
+                openWindow(id: "color-picker")
+                NSApp.activate(ignoringOtherApps: true)
+            }
         }
     }
 
     private static let logger = Logger(subsystem: "com.exitcode139.handybar", category: "App")
+}
+
+/// App 侧 ColorPicker 会话接线（Task 6）：全局热键 ⌥⇧C + 覆盖窗生命周期 +
+/// isPicking 观察——按 T5 `PickerOverlayController` 契约（类注释）把三件 glue
+/// 起来：`.entering` → show()；onPick → commit（isPicking=false → 此处观察
+/// → dismiss，左键提交路径的销毁由观察驱动）；onCancel → cancel（覆盖窗自行
+/// dismiss，dismiss 幂等，双触安全）。
+///
+/// 无 @Published：纯接线/生命周期持有者——ObservableObject conformance 仅为
+/// 满足 @StateObject（App struct 可被 SwiftUI 重建，会话对象需单实例所有权）。
+@MainActor
+final class ColorPickerSession: ObservableObject {
+    private let controller: ColorPickerController
+    private let overlay: PickerOverlayController
+    private let hotKey = HotKeyRegistrar()
+    private var cancellables: Set<AnyCancellable> = []
+
+    init(engine: ColorCaptureEngine, controller: ColorPickerController) {
+        self.controller = controller
+        // T5 契约：注入闭包不得强捕获覆盖层 controller（成环）——这里捕获的是
+        // ColorPickerController（weak，本就 app 生命周期 @StateObject）。
+        // onPick/onCancel 由 AppKit 事件处理（mouseDown/keyDown）调用——恒在
+        // 主线程（T5 线程模型记录），assumeIsolated 桥接 actor 隔离（诚实，
+        // 非 Task hop——热键→覆盖层须同步）。
+        let overlay = PickerOverlayController(
+            engine: engine,
+            onPick: { [weak controller] rgba in
+                MainActor.assumeIsolated { controller?.commit(rgba) }
+            },
+            onCancel: { [weak controller] in
+                MainActor.assumeIsolated { controller?.cancel() }
+            }
+        )
+        self.overlay = overlay
+
+        // 左键提交路径销毁（T5 契约）：commit → isPicking=false → dismiss。
+        // 闭包强捕获局部 overlay 引用（不经 self——防 session↔订阅环）。
+        controller.$isPicking
+            .removeDuplicates()
+            .sink { isPicking in
+                if !isPicking { overlay.dismiss() }
+            }
+            .store(in: &cancellables)
+
+        // 热键 ⌥⇧C 注册于 app 启动（App.init 创建本会话时）。handler 经 Carbon
+        // application event target 主 runloop 派发（T5 线程模型记录：主线程回调，
+        // 无需 hop）。weak self 防 session↔registrar 环（registrar 持 handler box
+        // 至 app 生命周期）。注册失败 → registrar 内部已如实日志（OSStatus），
+        // 此处不重复——热键不可用但面板/钩子路径仍诚实可用（降级不伪装）。
+        hotKey.install { [weak self] in
+            MainActor.assumeIsolated {
+                self?.handleHotKey()
+            }
+        }
+    }
+
+    /// ⌥⇧C 处理：preflight 拦截（设计 D1）——授权 → 覆盖层展示；被拒 → 诚实
+    /// NSAlert（G3/A1：不进覆盖层、不伪造）。取色模式期间重入由 controller
+    /// requestPicking no-op 防护（T4），热键无需摘挂。
+    private func handleHotKey() {
+        switch controller.requestPicking() {
+        case .entering:
+            overlay.show()
+        case .permissionDenied:
+            Self.showPermissionAlert()
+        }
+    }
+
+    /// 权限被拒引导（G3）：LSUIElement 不自动前置——先 activate 再弹 alert，
+    /// 否则 alert 可能不可见/不可聚焦。「去系统设置」→ 屏幕录制隐私面板
+    /// （授权后系统要求重启 app——message 文案如实写明）。
+    private static func showPermissionAlert() {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = NSLocalizedString(
+            "colorpicker.error.permission.message",
+            comment: "Alert body shown when the color-picker hotkey is pressed without Screen Recording permission."
+        )
+        alert.addButton(withTitle: NSLocalizedString(
+            "colorpicker.error.permission.openSettings",
+            comment: "Button on the permission alert that opens the Screen Recording pane of System Settings."
+        ))
+        alert.addButton(withTitle: NSLocalizedString(
+            "colorpicker.error.permission.cancel",
+            comment: "Button that dismisses the screen-recording permission alert without opening System Settings."
+        ))
+        if alert.runModal() == .alertFirstButtonReturn,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// 粘贴板写入单一出处（Task 6）：控制器注入的 copy 闭包（commit 路径）与
+    /// 调色板窗口重复制共用本函数；hex 格式化单一出处 = `ColorHex.string`。
+    /// nonisolated：调用方（commit / 调色板点击）恒在主线程。
+    nonisolated static func copyToPasteboard(_ text: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
 }

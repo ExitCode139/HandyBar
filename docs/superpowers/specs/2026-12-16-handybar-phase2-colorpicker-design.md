@@ -133,3 +133,37 @@ ColorPicker 是路线图指定的第二个 A 级模块。macOS 等价物是 Digi
 
 - 覆盖窗具体形态（每屏一窗 vs 单窗跨屏几何）、loupe 倍率/尺寸、色块网格列数、
   `⌥⇧C` 冲突核对结果、hex 大写/小写、清空是否二次确认（倾向不确认——32 条轻数据）。
+
+## 10. 实施记录（2026-12-16 回填）
+
+**交付**：T1-T6 全部完成。部署目标 14.0 → 15.0（owner 拍板）；Kit 协议层
+（RGBA/ColorHex/CapturedRegion/引擎协议 + Mock）、ColorHistoryStore（32 上限/去重置顶/
+清空/UserDefaults 持久化）、ColorPickerController（preflight 拦截/提交/取消状态机）；
+app 侧 SCScreenCaptureEngine + Carbon 热键 ⌥⇧C + 准星覆盖窗（loupe）；接线全套
+（调色板窗口/路由/`HANDBAR_OPEN_COLORPICKER` 钩子/模块 available/UI 冒烟只写/本地化 7 键）。
+
+**本地化**：84 → 91 键（+7：权限引导 3 键 + 模式提示 + 调色板清空/空态 + 窗口标题；
+`extractionState: "manual"`；双语硬门 `check_localization.py` OK: 91）。
+
+**与设计/草图的偏差（如实记录）**：
+
+1. 真类名 **`SCScreenshotManager`**（草图所称 "SCScreenshot" 类不存在）；区域截图便捷 API
+   `captureImage(in:)` 实为 **macOS 15.2+**（§D2/§6 所称 "15.0+ API" 系笔误）→ 主路径加
+   availability 守卫，15.0/15.1 走 filter+sourceRect 回退；owner 机 15.8.3 → 主路径生效。
+2. **递延项**：回退路径 sourceRect 坐标空间假设（文档 "points in the display's logical
+   coordinate system" 按 CG 全局点解读）**headless 不可验证**——仅影响 15.0/15.1 机器的
+   多屏取色，owner 机不走此路径；已在 `SCScreenCaptureEngine.captureViaFilterAPI` 注释记录。
+3. 热键/覆盖层回调经 `MainActor.assumeIsolated` 桥接 actor 隔离（Carbon/AppKit 主线程派发
+   保证，T5 线程模型记录；非 Task hop——热键→覆盖层须同步）。热键注册于 app 启动
+   （会话对象随 `HandyBarApp.init` 创建）。
+4. 调色板重复制与控制器 copy 闭包共用单一粘贴板写入路径（`ColorPickerSession.copyToPasteboard`；
+   Kit copy 闭包私有且冻结）+ `ColorHex.string` hex 单一出处。色块网格列数 builder 裁决：
+   adaptive 最小 76pt（默认窗宽恰 4 列）。
+5. 清空按钮仅在有条目时出现（幂等语义不变；§9「无二次确认」裁决落地——无确认对话框）。
+6. UI 冒烟用例只写不跑（既知模式——owner GUI 会话人工验收）。
+
+**验证**（2026-12-16，本机）：`xcodegen generate` + build SUCCEEDED（零新警告）；全量
+HandyBarKitTests **120 执行 / 1 设计内跳过 / 0 失败**（含 CoreML 重测试；24MP 内存
+2.48GB < 4.5GB 门）；`check_localization.py` OK: 91；`python3 -m unittest discover
+-s Tests/Scripts` 103 OK；UI 冒烟用例只写不跑（target 编译面经 DerivedData 符号+时间戳
+物证）。TCC/热键实感/覆盖窗事件投递 = owner GUI 验收（清单见 task-6 报告）。

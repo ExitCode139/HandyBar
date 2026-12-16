@@ -128,6 +128,36 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "awake window title missing")
     }
 
+    // MARK: - Color-picker palette window launch hook（地基⑤ Task 6）
+
+    /// `HANDBAR_OPEN_COLORPICKER=1` opens the standalone color-picker palette
+    /// window at launch（与 HANDBAR_OPEN_AWAKE 对称；XCUITest 无法点菜单栏
+    /// 图标的既知限制，钩子绕过该限制；执行环境同既有 UI 套件——owner GUI
+    /// 会话人工验收）。
+    func test_launch_hook_opens_colorpicker_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_COLORPICKER"] = "1"
+        app.launch()
+
+        // Signature element: the palette shows the empty-state hint on a fresh
+        // history, but host UserDefaults may persist between runs — accept the
+        // empty-state text OR the Clear button (present whenever history is
+        // non-empty); either proves the window opened with palette content.
+        let empty = app.staticTexts["No colors yet. Press ⌥⇧C anywhere to pick one."]
+        let emptyZh = app.staticTexts["还没有取色。随时按 ⌥⇧C 取一个。"]
+        let clear = app.buttons["Clear"]
+        let clearZh = app.buttons["清空"]
+        XCTAssertTrue(waitAnyExistence(of: [empty, emptyZh, clear, clearZh], timeout: 15),
+                      "color-picker window did not open via HANDBAR_OPEN_COLORPICKER=1")
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Color Picker' OR title == '取色器'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "color-picker window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because

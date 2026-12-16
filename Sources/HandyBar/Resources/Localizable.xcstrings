@@ -339,6 +339,114 @@
         }
       }
     },
+    "colorpicker.error.permission.cancel" : {
+      "comment" : "Button that dismisses the screen-recording permission alert without opening System Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消"
+          }
+        }
+      }
+    },
+    "colorpicker.error.permission.message" : {
+      "comment" : "Alert body shown when the color-picker hotkey is pressed without Screen Recording permission.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HandyBar needs Screen Recording permission to read pixels from the screen. Grant it in System Settings, then restart HandyBar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HandyBar 需要「屏幕录制」权限才能读取屏幕像素。请在系统设置中授权，然后重启 HandyBar。"
+          }
+        }
+      }
+    },
+    "colorpicker.error.permission.openSettings" : {
+      "comment" : "Button on the permission alert that opens the Screen Recording pane of System Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去系统设置"
+          }
+        }
+      }
+    },
+    "colorpicker.mode.hint" : {
+      "comment" : "Overlay hint line: click copies the color under the cursor, Esc cancels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click to copy · Esc to cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击复制 · Esc 取消"
+          }
+        }
+      }
+    },
+    "colorpicker.palette.clear" : {
+      "comment" : "Button that clears the color history palette.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空"
+          }
+        }
+      }
+    },
+    "colorpicker.palette.empty" : {
+      "comment" : "Empty-state hint in the palette window when no colors have been picked yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No colors yet. Press ⌥⇧C anywhere to pick one."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有取色。随时按 ⌥⇧C 取一个。"
+          }
+        }
+      }
+    },
     "module.awake.title" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1425,6 +1533,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保持唤醒"
+          }
+        }
+      }
+    },
+    "window.color-picker.title" : {
+      "comment" : "Title of the standalone color-picker palette window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color Picker"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取色器"
           }
         }
       }
