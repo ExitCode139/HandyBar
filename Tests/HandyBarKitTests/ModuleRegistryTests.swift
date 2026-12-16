@@ -6,9 +6,13 @@ final class ModuleRegistryTests: XCTestCase {
         let u = ModuleRegistry(modules: BuiltInModules.all).module(id: "image-upscaler")
         XCTAssertEqual(u?.availability, .available); XCTAssertEqual(u?.roadmapPhase, 1)
     }
+    func test_awake_is_available_phase2() {
+        let a = ModuleRegistry(modules: BuiltInModules.all).module(id: "awake")
+        XCTAssertEqual(a?.availability, .available); XCTAssertEqual(a?.roadmapPhase, 2)
+    }
     func test_planned_modules_marked() {
         let reg = ModuleRegistry(modules: BuiltInModules.all)
-        for id in ["awake", "color-picker", "power-rename", "image-resizer", "power-ocr", "light-switch"] {
+        for id in ["color-picker", "power-rename", "image-resizer", "power-ocr", "light-switch"] {
             XCTAssertEqual(reg.module(id: id)?.availability, .planned, id)
             XCTAssertGreaterThanOrEqual(reg.module(id: id)?.roadmapPhase ?? 0, 2)
         }
