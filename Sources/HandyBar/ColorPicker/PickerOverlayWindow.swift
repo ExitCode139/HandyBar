@@ -13,9 +13,21 @@ import os
 /// 换算只在「视图→AppKit 全局」与「AppKit 全局→CG 全局」两步发生；进入 CG 空间后（缓冲、
 /// 引擎、origin）全程 y 向下，**不再有第二次翻转**。
 enum OverlayCoordinates {
-    /// AppKit 全局坐标顶边（所有屏 frame.maxY 的最大值）= CG 全局坐标的 y=0 线。
+    /// AppKit 全局坐标顶边 = CG 全局坐标的 y=0 线。
+    /// 契约（终审 C1 修正）：CG 全局原点 = **主显示器**左上角（CGDisplayBounds 契约），
+    /// AppKit 全局原点 = 主显示器左下角（main.frame.minY == 0）→ 翻转常量 = **主显示器**
+    /// 的 frame.maxY（即其高度），而非所有屏 maxY 的并集最大值。
     static var appKitGlobalTop: CGFloat {
-        NSScreen.screens.map(\.frame.maxY).max() ?? 0
+        // CG 全局原点 = 主显示器左上角（CGDisplayBounds 契约）；AppKit 全局原点 = 主显示器
+        // 左下角（main.frame.minY == 0）。翻转常量 = 主显示器 maxY。不能用 max(全部 maxY)：
+        // 副屏高于主屏顶边时会产生 Δ 偏移（终审 C1，多屏静默错色）。
+        let mainID = CGMainDisplayID()
+        if let main = NSScreen.screens.first(where: {
+            ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == mainID
+        }) {
+            return main.frame.maxY
+        }
+        return NSScreen.main?.frame.maxY ?? NSScreen.screens.map(\.frame.maxY).max() ?? 0
     }
 
     /// AppKit 全局点（y 向上）→ CG 全局点（y 向下）：x 不变，y = top − y。
@@ -38,8 +50,9 @@ enum OverlayCoordinates {
 /// 覆盖全部普通窗口；配合 collectionBehavior 的 .canJoinAllSpaces + .fullScreenAuxiliary
 /// 覆盖所有 Space（含全屏 app 之上）。
 /// key 状态说明（T6 关注）：非激活展示（orderFrontRegardless）下窗口不会成为 key window，
-/// mouseMoved/keyDown 的投递可能受限（详见 task-5 报告 concern）；鼠标点击（mouseDown）
-/// 不受影响——点击即激活 app 并使窗口成 key，此后 ESC/loupe 全通。
+/// mouseMoved/keyDown 的投递可能受限（详见 task-5 报告 concern）；鼠标点击方面：首次点击
+/// 默认只激活 app、不下发 mouseDown——PickerOverlayView 已用 acceptsFirstMouse=true 让
+/// 首击即完成取色（终审 I1），此后点击/ESC/loupe 全通。
 final class PickerOverlayWindow: NSWindow {
     /// borderless 窗默认不可成 key——放开（app 被点击激活后 keyDown/ESC 需要 key 态）；
     /// 但绝不做 main 窗。
@@ -92,6 +105,11 @@ final class PickerOverlayView: NSView {
     }
 
     override var acceptsFirstResponder: Bool { true }
+
+    /// 终审 I1：后台冷启动热键 → 首次点击用于激活 app；默认 `acceptsFirstMouse == false`
+    /// 会让 AppKit 吞掉这次激活点击（不下发 mouseDown），首次取色静默失败。
+    /// 返回 true 使首击直接完成取色，与已记录的 NSApp.activate 回退方案互补。
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     // MARK: 事件
 
