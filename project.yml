@@ -1,11 +1,13 @@
 name: HandyBar
 options:
   bundleIdPrefix: com.exitcode139
-  deploymentTarget: { macOS: "14.0" }
+  # 部署目标 15.0+：ColorPicker 需 SCScreenshot（macOS 15.0+ API），owner 拍板 2026-12-16
+  deploymentTarget: { macOS: "15.0" }
 settings:
   base:
     ARCHS: arm64
-    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    # 部署目标 15.0+：ColorPicker 需 SCScreenshot（macOS 15.0+ API），owner 拍板 2026-12-16
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
     CODE_SIGNING_ALLOWED: NO
     GENERATE_INFOPLIST_FILE: YES
 packages:
