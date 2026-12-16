@@ -49,10 +49,10 @@ enum OverlayCoordinates {
 /// 级别选择（记录）：`.screenSaver`（NSWindow.Level.screenSaver）——高于 .popUpMenu/.statusBar，
 /// 覆盖全部普通窗口；配合 collectionBehavior 的 .canJoinAllSpaces + .fullScreenAuxiliary
 /// 覆盖所有 Space（含全屏 app 之上）。
-/// key 状态说明（T6 关注）：非激活展示（orderFrontRegardless）下窗口不会成为 key window，
-/// mouseMoved/keyDown 的投递可能受限（详见 task-5 报告 concern）；鼠标点击方面：首次点击
-/// 默认只激活 app、不下发 mouseDown——PickerOverlayView 已用 acceptsFirstMouse=true 让
-/// 首击即完成取色（终审 I1），此后点击/ESC/loupe 全通。
+/// key 状态说明（owner 验收裁决）：原非激活展示（orderFrontRegardless）实测收不到
+/// keyDown——ESC 无响应（task-5 结转 concern 应验）。show() 现改为展示后
+/// NSApp.activate() + 光标所在窗 makeKey → ESC 可用；首击语义仍由
+/// acceptsFirstMouse=true 保障（终审 I1），与激活互补无冲突。
 final class PickerOverlayWindow: NSWindow {
     /// borderless 窗默认不可成 key——放开（app 被点击激活后 keyDown/ESC 需要 key 态）；
     /// 但绝不做 main 窗。
@@ -167,13 +167,18 @@ final class PickerOverlayView: NSView {
         onPick(rgba)
     }
 
-    /// 区域局部像素派生（Review Focus 1 单点）：CG 全局点 → 缓冲索引。
+    /// 区域局部像素索引派生（Review Focus 1 单点）：CG 全局点 → 缓冲索引。
     /// region.originX/Y = 引擎收到的 rect 原点（CG 全局点）；缓冲 y 向下与 cgGlobal.y 向下
     /// 同向——**无翻转**。floor 取像素格；偶数尺寸无正中格时取中右/中下格（index = ⌊n/2⌋ 侧）。
+    /// hex 文本与 loupe 目标标记（owner 验收请求 2）共用——两者恒指同一格。
+    static func pixelIndex(region: CapturedRegion, cgGlobal: NSPoint, scale: CGFloat) -> (x: Int, y: Int) {
+        (Int(floor((cgGlobal.x - Double(region.originX)) * scale)),
+         Int(floor((cgGlobal.y - Double(region.originY)) * scale)))
+    }
+
     static func pixelUnderCursor(region: CapturedRegion, cgGlobal: NSPoint, scale: CGFloat) -> RGBA? {
-        let px = Int(floor((cgGlobal.x - Double(region.originX)) * scale))
-        let py = Int(floor((cgGlobal.y - Double(region.originY)) * scale))
-        return region.pixel(x: px, y: py)
+        let (px, py) = pixelIndex(region: region, cgGlobal: cgGlobal, scale: scale)
+        return region.pixel(x: px, y: py)  // 越界 → nil（bounds-checked）
     }
 
     // MARK: 捕获
@@ -258,10 +263,37 @@ final class PickerOverlayView: NSView {
 
         // hex 实时文本：光标下像素——与点击提交同一派生函数（单一出处）。
         if let rgba = Self.pixelUnderCursor(region: region, cgGlobal: lastCGGlobal, scale: lastScale) {
+            // 目标像素格高亮（owner 验收请求 2）：高倍率下「取哪个点」不明——把提交
+            // 色值对应的精确格描出来，与 hex 同源（pixelIndex 单点）。
+            Self.drawTargetMarker(index: Self.pixelIndex(region: region,
+                                                         cgGlobal: lastCGGlobal, scale: lastScale),
+                                  region: region, in: loupeRect)
             let labelRect = Self.hexLabelRect(around: loupeRect, in: bounds)
             drawLabel(ColorHex.string(from: rgba), in: labelRect,
                       fontSize: 14, weight: .semibold)
         }
+    }
+
+    /// 目标像素格描边（owner 验收请求 2）：双描边（黑 2.5pt 底 + 白 1pt 面）保证
+    /// 深浅内容上均可见。缓冲行主序 y 向下、视图 y 向上 → 行 0 在 loupe 顶部
+    /// （与 loupe 图像绘制方向一致——screenshot 实证文本正立）。
+    private static func drawTargetMarker(index: (x: Int, y: Int),
+                                         region: CapturedRegion, in loupeRect: NSRect) {
+        guard index.x >= 0, index.y >= 0,
+              index.x < region.width, index.y < region.height else { return }
+        let cellW = loupeRect.width / CGFloat(region.width)
+        let cellH = loupeRect.height / CGFloat(region.height)
+        // inset 1.25 = 黑描边半宽——描边完整落在格内，不遮邻格。
+        let cell = NSRect(x: loupeRect.minX + CGFloat(index.x) * cellW,
+                          y: loupeRect.maxY - CGFloat(index.y + 1) * cellH,
+                          width: cellW, height: cellH).insetBy(dx: 1.25, dy: 1.25)
+        let path = NSBezierPath(rect: cell)
+        NSColor.black.setStroke()
+        path.lineWidth = 2.5
+        path.stroke()
+        NSColor.white.setStroke()
+        path.lineWidth = 1
+        path.stroke()
     }
 
     private func drawHint() {
@@ -372,9 +404,12 @@ final class PickerOverlayController {
         self.onCancel = onCancel
     }
 
-    /// 全部屏幕展示覆盖窗。**非激活**：orderFrontRegardless——不激活 app、不抢 key window
-    /// （brief 要求；LSUIElement 后台语义）。mouseMoved/keyDown 投递风险见 PickerOverlayWindow
-    /// 注释 + task-5 报告 concern（回退方案 = show() 内加一行 NSApp.activate，T6/owner 裁决）。
+    /// 全部屏幕展示覆盖窗。**key 态裁决（owner 验收）**：原设计非激活展示
+    /// （orderFrontRegardless、不抢 key）——验收证实非激活窗收不到 keyDown，ESC
+    /// 无响应（task-5 结转 concern 应验）。裁决启用预记录的回退方案：展示后激活
+    /// app 并把光标所在窗置 key → ESC/右键全通。代价（已知并接受）：激活 HandyBar
+    /// 会短暂把前台 app 焦点让出（系统级取色器标准行为），取色/取消后由用户下次
+    /// 点击收回焦点。
     func show() {
         guard !isShowing else { return }
         let screens = NSScreen.screens
@@ -412,6 +447,13 @@ final class PickerOverlayController {
             return window
         }
         isShowing = true
+        // ESC 投递（owner 验收）：激活 + 光标所在窗 makeKey。热键按下 = 用户意图，
+        // 协作式 activate()（14+ 非弃用 API）应被系统满足；若个别机器不满足 →
+        // 备 = 改回 activate(ignoringOtherApps: true)（已弃用但确定生效）。
+        NSApp.activate()
+        let cursor = NSEvent.mouseLocation  // AppKit 全局（与 window.frame 同空间）
+        let target = windows.first { $0.frame.contains(cursor) } ?? windows.last
+        target?.makeKey()
     }
 
     /// 销毁全部覆盖窗（**幂等**）：先摘 contentView（释视图，视图持注入闭包），再关窗清数组——
