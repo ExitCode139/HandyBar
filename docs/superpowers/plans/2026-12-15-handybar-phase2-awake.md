@@ -62,7 +62,7 @@ public final class AwakeController: ObservableObject {
     @Published public private(set) var selectedDuration: AwakeDuration  // 初值 .indefinite
 
     public init(engine: AwakeEngine)
-    public static func live() -> AwakeController    // engine = IOPMAwakeEngine()
+    public static func live() -> AwakeController    // engine = IOPMAwakeEngine()；**Task 2 引入**（T1 阶段 IOPMAwakeEngine 尚不存在，见 preflight 裁决 P1）
     public var isActive: Bool { get }
 
     /// 未激活：仅记录（下次 activate 使用）。激活中：同步更新 expiresAt
@@ -390,7 +390,7 @@ private func stopCountdown() { timer?.invalidate(); timer = nil }
 - Consumes: Task 1 的 `AwakeEngine` 协议。
 - Produces: `AwakeController.live()` 可用的真实引擎（Task 5 接线）。
 
-- [ ] **Step 1: 实现 `IOPMAwakeEngine.swift`**
+- [ ] **Step 1: 实现 `IOPMAwakeEngine.swift` + `AwakeController.live()` 工厂**（preflight 裁决 P1：`live()` 在本任务引入——本任务起 `IOPMAwakeEngine` 才存在；在 `AwakeController.swift` 追加一行 `public static func live() -> AwakeController { AwakeController(engine: IOPMAwakeEngine()) }`）
 
 ```swift
 import Foundation
@@ -627,7 +627,7 @@ func test_launch_hook_opens_awake_window() throws {
 | # | 命令 | 期望 |
 |---|---|---|
 | V1 | `xcodegen generate && xcodebuild build -project HandyBar.xcodeproj -scheme HandyBar CODE_SIGNING_ALLOWED=NO` | 构建成功 |
-| V2 | `xcodebuild test … -only-testing:HandyBarKitTests/AwakeControllerTests -only-testing:HandyBarKitTests/IOPMAwakeEngineTests -only-testing:HandyBarKitTests/ModuleRegistryTests CODE_SIGNING_ALLOWED=NO` | 全绿（9+4+3） |
+| V2 | `xcodebuild test … -only-testing:HandyBarKitTests/AwakeControllerTests -only-testing:HandyBarKitTests/IOPMAwakeEngineTests -only-testing:HandyBarKitTests/ModuleRegistryTests CODE_SIGNING_ALLOWED=NO` | 全绿（9+4+4=17；ModuleRegistryTests 含 T3 新增 test_awake_is_available_phase2，preflight 裁决 P2） |
 | V3 | 全量 `-only-testing:HandyBarKitTests` | 13+ 套件全过；perf 若红 → 按方法学归因记录（CONTAMINATED/振荡证据），不重录基线、不阻断 ④ |
 | V4 | `python3 -m unittest discover -s Tests/Scripts` | 103 绿 |
 | V5 | `python3 scripts/check_localization.py …/Localizable.xcstrings` | `OK: 83 key(s)` |
