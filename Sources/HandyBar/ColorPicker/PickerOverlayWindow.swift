@@ -156,9 +156,21 @@ final class PickerOverlayView: NSView {
         if lastRegion == nil {
             performCapture(cgGlobal: cgGlobal)
         }
-        guard let region = lastRegion else {
+        guard var region = lastRegion else {
             Self.logger.error("left click: capture still unavailable — NOT fabricating a color (A1)")
             return
+        }
+        // 光标在区域外（owner 验收二轮实证：屏幕边缘 region 钳制 / 捕获节流滞后）→
+        // 以点击点同步补一次新鲜捕获再派生（真实捕获，非伪造；正常路径不触发，
+        // D2 保持）。钳制版派生兜住补捕获后仍可能的边缘 ±1。
+        let raw = Self.rawPixelIndex(region: region, cgGlobal: cgGlobal, scale: lastScale)
+        if raw.x < 0 || raw.y < 0 || raw.x >= region.width || raw.y >= region.height {
+            performCapture(cgGlobal: cgGlobal)
+            guard let fresh = lastRegion else {
+                Self.logger.error("left click: recapture failed — NOT fabricating (A1)")
+                return
+            }
+            region = fresh
         }
         guard let rgba = Self.pixelUnderCursor(region: region, cgGlobal: cgGlobal, scale: lastScale) else {
             Self.logger.error("left click: cursor pixel derivation out of bounds — NOT fabricating (A1)")
@@ -167,18 +179,28 @@ final class PickerOverlayView: NSView {
         onPick(rgba)
     }
 
-    /// 区域局部像素索引派生（Review Focus 1 单点）：CG 全局点 → 缓冲索引。
+    /// 未钳制像素索引（原始派生，Review Focus 1 单点）：CG 全局点 → 缓冲索引。
     /// region.originX/Y = 引擎收到的 rect 原点（CG 全局点）；缓冲 y 向下与 cgGlobal.y 向下
     /// 同向——**无翻转**。floor 取像素格；偶数尺寸无正中格时取中右/中下格（index = ⌊n/2⌋ 侧）。
-    /// hex 文本与 loupe 目标标记（owner 验收请求 2）共用——两者恒指同一格。
-    static func pixelIndex(region: CapturedRegion, cgGlobal: NSPoint, scale: CGFloat) -> (x: Int, y: Int) {
+    /// 可能越界：光标在屏幕边缘（region 被钳）或捕获节流滞后几像素——调用方决定
+    /// 处理（显示路径用钳制版，点击路径先补捕获）。
+    static func rawPixelIndex(region: CapturedRegion, cgGlobal: NSPoint, scale: CGFloat) -> (x: Int, y: Int) {
         (Int(floor((cgGlobal.x - Double(region.originX)) * scale)),
          Int(floor((cgGlobal.y - Double(region.originY)) * scale)))
     }
 
+    /// 钳制索引（hex/标记显示单一出处）：越界 → 取区域内最近真实像素。
+    /// owner 验收二轮实证：屏幕边缘 ±1 与节流滞后下，hex/标记不消失、不弃取
+    /// （仍是真实屏幕内容，非伪造——A1 语义保持）。
+    static func pixelIndex(region: CapturedRegion, cgGlobal: NSPoint, scale: CGFloat) -> (x: Int, y: Int) {
+        let raw = rawPixelIndex(region: region, cgGlobal: cgGlobal, scale: scale)
+        return (min(max(raw.x, 0), max(region.width - 1, 0)),
+                min(max(raw.y, 0), max(region.height - 1, 0)))
+    }
+
     static func pixelUnderCursor(region: CapturedRegion, cgGlobal: NSPoint, scale: CGFloat) -> RGBA? {
         let (px, py) = pixelIndex(region: region, cgGlobal: cgGlobal, scale: scale)
-        return region.pixel(x: px, y: py)  // 越界 → nil（bounds-checked）
+        return region.pixel(x: px, y: py)  // 钳制后恒在界内（bounds 检查留作防御）
     }
 
     // MARK: 捕获
@@ -396,6 +418,9 @@ final class PickerOverlayController {
     private let onCancel: () -> Void
     private var windows: [PickerOverlayWindow] = []
     private var isShowing = false
+    // ESC 双 monitor 句柄（dismiss 必摘——系统持有至 removeMonitor）。
+    private var escLocalMonitor: Any?
+    private var escGlobalMonitor: Any?
 
     init(engine: ColorCaptureEngine, onPick: @escaping (RGBA) -> Void,
          onCancel: @escaping () -> Void) {
@@ -447,19 +472,59 @@ final class PickerOverlayController {
             return window
         }
         isShowing = true
-        // ESC 投递（owner 验收）：激活 + 光标所在窗 makeKey。热键按下 = 用户意图，
-        // 协作式 activate()（14+ 非弃用 API）应被系统满足；若个别机器不满足 →
-        // 备 = 改回 activate(ignoringOtherApps: true)（已弃用但确定生效）。
+        // ESC 投递（owner 验收二轮）：激活 + 光标所在窗 makeKey + 双 monitor。
+        // activate 让常见路径（展示后直接 ESC）走干净的本地消费；但焦点一旦
+        // 被抢（Cmd-Tab/点别处）key 态丢失，单靠 key 态投递 ESC 会再死——
+        // monitor 不依赖 key 态，全路径兜底（见 installEscMonitors）。
+        // 热键按下 = 用户意图，协作式 activate()（14+ 非弃用 API）应被系统满足；
+        // 备 = activate(ignoringOtherApps: true)（已弃用但确定生效）。
         NSApp.activate()
         let cursor = NSEvent.mouseLocation  // AppKit 全局（与 window.frame 同空间）
         let target = windows.first { $0.frame.contains(cursor) } ?? windows.last
         target?.makeKey()
+        installEscMonitors()
+    }
+
+    /// ESC 双 monitor（owner 验收二轮：焦点被抢后 ESC 失效）——不依赖窗口 key 态：
+    /// - **本地**：app 激活期间拦截派发给本 app 的 keyDown（无论哪个窗是 key），
+    ///   `return nil` 消费——前台 app 不会同时收到这次 ESC。
+    /// - **全局**：app 非激活期间仍收到 ESC（系统限制：全局 monitor 不可消费——
+    ///   前台 app 同时收到该次 ESC；ESC 在两种语境下都是取消键，语义诚实）。
+    /// 回调恒主线程（NSEvent tap 契约，与注入闭包线程模型一致——T5 记录）。
+    /// 视图自身的 keyDown ESC 路径保留（monitor 之外的双保险）。
+    private func installEscMonitors() {
+        escLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            guard event.keyCode == 53 else { return event }
+            self.cancelPicking()
+            return nil
+        }
+        escGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.keyCode == 53 else { return }
+            self.cancelPicking()
+        }
+    }
+
+    /// 取消取色 = controller.cancel() + 销毁全部覆盖窗（与视图 requestCancel 同路径；
+    /// dismiss 幂等，与 T6 isPicking 观察驱动的销毁互为 no-op 安全）。
+    private func cancelPicking() {
+        onCancel()
+        dismiss()
     }
 
     /// 销毁全部覆盖窗（**幂等**）：先摘 contentView（释视图，视图持注入闭包），再关窗清数组——
-    /// 跨屏无泄漏（Review Focus 6）。
+    /// 跨屏无泄漏（Review Focus 6）。ESC monitor 同步摘除（系统持有至 removeMonitor——
+    /// 不摘则会话结束后全局 monitor 泄漏且误触 ESC 取消下次会话）。
     func dismiss() {
         guard isShowing else { return }
+        if let monitor = escLocalMonitor {
+            NSEvent.removeMonitor(monitor)
+            escLocalMonitor = nil
+        }
+        if let monitor = escGlobalMonitor {
+            NSEvent.removeMonitor(monitor)
+            escGlobalMonitor = nil
+        }
         for window in windows {
             window.contentView = nil
             window.orderOut(nil)
