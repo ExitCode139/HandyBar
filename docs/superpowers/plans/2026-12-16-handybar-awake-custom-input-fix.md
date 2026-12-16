@@ -41,14 +41,14 @@
 - Consumes: 既有 `AwakeController` 公开面（`selectDuration`/`selectedDuration`/`activeDuration`，零变化）；Task 4 键族 `awake.duration.custom.*`。
 - Produces: 新键 `awake.duration.custom.hint`（无代码消费方之外溢）；`AwakeWindowView` 内部私有成员（无外部消费方）。
 
-- [ ] **Step 1: 还原 xcstrings 重提取噪音**
+- [x] **Step 1: 还原 xcstrings 重提取噪音**
 
 ```bash
 git checkout -- Sources/HandyBar/Resources/Localizable.xcstrings
 git status --short   # xcstrings 不再出现；只允许 ?? .planning/ 与新设计文档已提交
 ```
 
-- [ ] **Step 2: 插入提示键（字典序：`.error` 之后、`.placeholder` 之前）**
+- [x] **Step 2: 插入提示键（字典序：`.error` 之后、`.placeholder` 之前）**
 
 在 `Localizable.xcstrings` 的 `awake.duration.custom.error` 条目结束后插入（沿 Task 4 手工条目模板，Xcode 式 `" : "` 空格 + 2 空格缩进）：
 
@@ -73,12 +73,12 @@ git status --short   # xcstrings 不再出现；只允许 ?? .planning/ 与新�
     },
 ```
 
-- [ ] **Step 3: 门禁验证键**
+- [x] **Step 3: 门禁验证键**
 
 Run: `python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings`
 Expected: `OK: 84 key(s), all have en, zh-Hans`
 
-- [ ] **Step 4: `AwakeWindowView.swift` 派生化改造（5 处编辑）**
+- [x] **Step 4: `AwakeWindowView.swift` 派生化改造（5 处编辑）**
 
 4a. `@State private var showCustomInput = false` 及其文档注释（约 29-31 行）整体替换为：
 
@@ -111,17 +111,17 @@ Expected: `OK: 84 key(s), all have en, zh-Hans`
 
 连带注释同步（评审面）：`syncPickerSelection` 尾注「不主动收起输入框（收起只发生在用户交互路径……）」改为「只写 pickerSelection / customMinutes；输入框可见性由 pickerSelection 派生（D-F2），同步无需管理收起」。文件头注若提及收起语义一并核对。
 
-- [ ] **Step 5: 构建验证**
+- [x] **Step 5: 构建验证**
 
 Run: `xcodebuild build -project HandyBar.xcodeproj -scheme HandyBar CODE_SIGNING_ALLOWED=NO`
 Expected: `** BUILD SUCCEEDED **`，`AwakeWindowView.swift` 零 warning/error（编译错误常见源：计算属性与赋值残留——Step 4 已删净四处赋值）。无新文件，免 xcodegen。
 
-- [ ] **Step 6: Kit 回归定向子集（防意外，Kit 应零改动）**
+- [x] **Step 6: Kit 回归定向子集（防意外，Kit 应零改动）**
 
 Run: `xcodebuild test -project HandyBar.xcodeproj -scheme HandyBar -only-testing:HandyBarKitTests/AwakeControllerTests -only-testing:HandyBarKitTests/IOPMAwakeEngineTests -only-testing:HandyBarKitTests/ModuleRegistryTests CODE_SIGNING_ALLOWED=NO`
 Expected: 18/18 绿。
 
-- [ ] **Step 7: git status 守卫 + 提交**
+- [x] **Step 7: git status 守卫 + 提交**
 
 构建若触碰 xcstrings/xcodeproj → `git checkout -- <file>` 还原后重查（既知重提取噪声模式）。确认 diff 仅 2 文件后：
 
@@ -130,7 +130,7 @@ git add Sources/HandyBar/Resources/Localizable.xcstrings Sources/HandyBar/Awake/
 git commit -m "fix: awake 自定义输入提示行 + 输入框展开派生化（修卡死边角）"
 ```
 
-- [ ] **Step 8: owner GUI 复验（控制器转呈，非实施者步骤）**
+- [x] **Step 8: owner GUI 复验（控制器转呈，非实施者步骤）**
 
 设计 §3 V5 六项：① 选自定义见灰色提示「按回车生效」② 输入 45 回车生效（激活中剩余行 45:00）③ 提交后输入框仍可见 ④ 关窗重开自动展开带出 45 ⑤ 非法输入红字不生效 ⑥ 提交瞬间 ViewBridge 报错是否复现（观察项记录）。
 
