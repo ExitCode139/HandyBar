@@ -120,7 +120,7 @@ AwakeDuration: .indefinite | .minutes(Int)   // 1...1440，preset = .minutes(30/
 | `AwakeControllerTests`（Kit 单测，MockAwakeEngine） | 无限期激活/取消；定时激活 expiresAt 计算；tick → 剩余更新；到期自动 deactivate + release；激活中切实显示器睡眠 → 按新参数重建；未激活切开关 → 仅记录；acquire 失败 → 保持 inactive + 报错；时长边界（1/1440 钳制） |
 | `IOPMAwakeEngineTests`（真 API 冒烟） | acquire（两种 blockDisplaySleep）→ isHeld → release → 未持有；round-trip 返回成功（任何 Mac 可跑，无权限要求） |
 | `ModuleRegistryTests` 更新 | awake 从 planned 钉列表移出，新增「awake available / phase 2」钉 |
-| 本地化 | 新增 ~10 键 en + zh-Hans（§6），`check_localization.py` 全绿（68 → ~78） |
+| 本地化 | 新增 15 键 en + zh-Hans（§6），`check_localization.py` 全绿（68 → 83）；验收修复再加 `awake.duration.custom.hint` → 84（docs pass 回填，2026-12-16） |
 | UI | `SmokeUITests` 增 awake 窗口用例（经 `HANDBAR_OPEN_AWAKE` 钩子）；执行环境同既有 UI 套件（owner GUI 会话人工验收，既知模式） |
 | 既有回归 | KitTests 全量 + scripts 单测全绿；perf 门禁不受影响（纯 CPU/系统 API，不涉 CoreML） |
 
@@ -128,10 +128,14 @@ AwakeDuration: .indefinite | .minutes(Int)   // 1...1440，preset = .minutes(30/
 
 `window.awake.title` · `awake.toggle.label` · `awake.duration.label` ·
 `awake.duration.indefinite` · `awake.duration.30m` · `awake.duration.60m` ·
-`awake.duration.120m` · `awake.duration.custom`（+ 分钟输入提示/错误） ·
+`awake.duration.120m` · `awake.duration.custom` ·
+`awake.duration.custom.placeholder` · `awake.duration.custom.error` ·
 `awake.remaining.format`（剩余 %1$@ · 到点自动失效） · `awake.allowDisplaySleep` ·
 `awake.status.inactive` · `awake.status.active.indefinite` · `awake.status.active.timed` ·
 `awake.error.acquire`
+
+> 验收修复追加（2026-12-16，见 `2026-12-16-handybar-awake-custom-input-fix-design.md`）：
+> `awake.duration.custom.hint`（输入框下常驻提示「按回车生效」）。awake 家族共 16 键，全库 84 键。
 
 ## 7. 约束
 
