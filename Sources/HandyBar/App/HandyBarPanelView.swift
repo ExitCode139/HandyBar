@@ -88,19 +88,22 @@ struct HandyBarPanelView: View {
         "category.\(category.rawValue).title"
     }
 
-    // MARK: - Module tap routing (Task 9)
+    // MARK: - Module tap routing (Task 9；地基④ D3 字典化)
 
-    private static let upscalerModuleID = "image-upscaler"
-    private static let upscalerWindowID = "upscaler"
+    /// Module id → window id；后续模块上线按此扩展（地基④ D3）。
+    private static let moduleWindowRouting: [String: String] = [
+        "image-upscaler": "upscaler",
+        "awake": "awake",
+    ]
 
-    /// Tap action for available module rows: the v1 anchor (image-upscaler)
-    /// opens the upscaler window and fronts it (LSUIElement apps don't come
-    /// to the front on their own). Everything else taps to nothing.
+    /// Tap action for available module rows: open the module's window and
+    /// front it (LSUIElement apps don't come to the front on their own).
+    /// Modules without a routed window tap to nothing.
     private func onTap(for module: ToolModule) -> (() -> Void)? {
-        guard module.id == Self.upscalerModuleID,
-              module.availability == .available else { return nil }
+        guard module.availability == .available,
+              let windowID = Self.moduleWindowRouting[module.id] else { return nil }
         return {
-            openWindow(id: Self.upscalerWindowID)
+            openWindow(id: windowID)
             NSApp.activate(ignoringOtherApps: true)
         }
     }

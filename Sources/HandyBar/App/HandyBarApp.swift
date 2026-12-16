@@ -8,6 +8,7 @@ struct HandyBarApp: App {
     @StateObject private var settings: SettingsStore
     @StateObject private var updates = UpdateController(checker: SparkleUpdater())
     @StateObject private var upscaler: UpscalerController
+    @StateObject private var awake: AwakeController
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -19,6 +20,9 @@ struct HandyBarApp: App {
         let settingsStore = SettingsStore()
         _settings = StateObject(wrappedValue: settingsStore)
         _upscaler = StateObject(wrappedValue: UpscalerController.live(settings: settingsStore))
+        // awake 控制器（真实 IOPM 引擎）：app 生命周期——窗口关闭不影响
+        // 激活态（语义边界 §5）；退出由 OS 回收断言，无 deinit 清理（D7）。
+        _awake = StateObject(wrappedValue: AwakeController.live())
     }
 
     var body: some Scene {
@@ -35,8 +39,12 @@ struct HandyBarApp: App {
         MenuBarExtra(isInserted: .constant(settings.showMenuBarIcon)) {
             HandyBarPanelView()
                 .environmentObject(updates)
+                .environmentObject(awake)
         } label: {
+            // D4：label 与面板内容各注入一次 awake（面板路由本身只读
+            // 模块 id，注入供面板/label 的 awake 状态消费）。
             MenuBarLabelView()
+                .environmentObject(awake)
         }
         .menuBarExtraStyle(.window)
 
@@ -48,6 +56,14 @@ struct HandyBarApp: App {
                 .environmentObject(settings)
         }
         .defaultSize(width: 720, height: 520)
+
+        // The standalone awake window（地基④ 设计 §3）：upscaler 同模式的
+        // 独立小窗口；控制器是 app 生命周期 @StateObject，关窗不断言。
+        Window(LocalizedStringKey("window.awake.title"), id: "awake") {
+            AwakeWindowView()
+                .environmentObject(awake)
+        }
+        .defaultSize(width: 360, height: 260)
 
         Settings {
             SettingsView()
@@ -77,31 +93,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-/// Menu bar label + launch hook: with `HANDBAR_OPEN_UPSCALER=1` the upscaler
-/// window opens (and activates) at launch — for UI tests and direct dev
-/// access, bypassing the "XCUITest can't click the menu bar icon" limitation.
-/// Note: the hook only fires while the menu bar icon is shown (the label is
-/// what hosts it); that's the default setting.
+/// Menu bar label + launch hooks: with `HANDBAR_OPEN_UPSCALER=1` the upscaler
+/// window opens (and activates) at launch, and `HANDBAR_OPEN_AWAKE=1` does the
+/// same for the awake window — for UI tests and direct dev access, bypassing
+/// the "XCUITest can't click the menu bar icon" limitation. The two hooks are
+/// independent (each checks its own env). Note: the hooks only fire while the
+/// menu bar icon is shown (the label is what hosts it); that's the default
+/// setting.
 struct MenuBarLabelView: View {
     @Environment(\.openWindow) private var openWindow
+    @EnvironmentObject private var awake: AwakeController
 
     var body: some View {
         Label {
             Text(LocalizedStringKey("app.name"))
         } icon: {
-            Image(systemName: "sparkles")
+            // 图标整切（设计 §2.4 A 案）：唤醒中 → 咖啡杯；空闲 → sparkles。
+            Image(systemName: awake.isActive ? "cup.and.saucer.fill" : "sparkles")
         }
         // The custom-label initializer doesn't guarantee the status item's
         // accessibility label; the panel UI tests locate the item by
         // `label == 'HandyBar'`, so pin it explicitly.
         .accessibilityLabel(Text(LocalizedStringKey("app.name")))
         .onAppear {
-            guard ProcessInfo.processInfo.environment["HANDBAR_OPEN_UPSCALER"] == "1" else { return }
-            Self.logger.info("HANDBAR_OPEN_UPSCALER=1 — opening the upscaler window at launch")
-            openWindow(id: "upscaler")
-            // LSUIElement apps don't front on their own; without this the
-            // window can open behind other apps (known risk point).
-            NSApp.activate(ignoringOtherApps: true)
+            let environment = ProcessInfo.processInfo.environment
+            if environment["HANDBAR_OPEN_UPSCALER"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_UPSCALER=1 — opening the upscaler window at launch")
+                openWindow(id: "upscaler")
+                // LSUIElement apps don't front on their own; without this the
+                // window can open behind other apps (known risk point).
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            if environment["HANDBAR_OPEN_AWAKE"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_AWAKE=1 — opening the awake window at launch")
+                openWindow(id: "awake")
+                NSApp.activate(ignoringOtherApps: true)
+            }
         }
     }
 
