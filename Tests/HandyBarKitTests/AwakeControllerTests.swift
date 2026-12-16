@@ -1,9 +1,9 @@
 import XCTest
 import HandyBarKit
 
-/// awake 控制器状态机测试（设计 §5 测试矩阵 9 例）。
-/// 全部经 MockAwakeEngine 驱动：断言只验证控制器行为与引擎调用记录，
-/// 不依赖真实 IOPM（真引擎冒烟归 Task 2）。
+/// awake 控制器状态机测试（设计 §5 测试矩阵 9 例 + 评审结转第 10 例：
+/// 激活中重建失败分支）。全部经 MockAwakeEngine 驱动：断言只验证控制器
+/// 行为与引擎调用记录，不依赖真实 IOPM（真引擎冒烟归 Task 2）。
 @MainActor
 final class AwakeControllerTests: XCTestCase {
     private var engine: MockAwakeEngine!
@@ -124,5 +124,17 @@ final class AwakeControllerTests: XCTestCase {
             return XCTFail("expected expiresAt after re-selection")
         }
         XCTAssertGreaterThan(expires.timeIntervalSince(now), 3500)  // > 58 分钟余量
+    }
+
+    // 10. 激活中重建失败 → deactivate（状态诚实）+ lastError（语义边界 §6，A1）
+    func test_allowDisplaySleep_reacquire_failure_while_active_deactivates() {
+        controller.activate()
+        engine.failAcquire = true
+        controller.setAllowDisplaySleep(true)
+        XCTAssertFalse(controller.isActive)                    // 诚实回 inactive
+        XCTAssertEqual(controller.lastError, .acquireFailed)
+        XCTAssertFalse(engine.isHeld)
+        XCTAssertEqual(engine.releaseCount, 1)                 // deactivate 释放了旧持有
+        XCTAssertTrue(controller.allowDisplaySleep)            // 开关记录不受失败影响（生产语义：先置值再重建）
     }
 }
