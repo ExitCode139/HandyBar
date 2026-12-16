@@ -37,6 +37,9 @@ public final class AwakeController: ObservableObject {
         self.engine = engine
     }
 
+    /// 生产工厂：真实 IOPM 引擎（Task 2 引入；app 接线用）。
+    public static func live() -> AwakeController { AwakeController(engine: IOPMAwakeEngine()) }
+
     // MARK: - Public API
 
     /// 未激活：仅记录（下次 activate 使用）。激活中：同步更新 expiresAt
