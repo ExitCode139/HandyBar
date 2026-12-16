@@ -1,6 +1,6 @@
 # HandyBar Phase 2 · 地基④ 设计：awake 模块（A 级 PowerToys 模块第一个）
 
-> 2026-12-15 · 状态：**待 owner 批准** · 前置：地基①②③ 已合并（main @ 4e5cb6d）
+> 2026-12-15 · 状态：**已批准（fe7d9bd）+ 计划已产出（db122c2/589e3b7）+ 实施完成** · 前置：地基①②③ 已合并（main @ 4e5cb6d）
 > 上游决策：路线图「④ A 级模块自 awake 起逐个上线」（流式设计文档 §106、主设计文档 §5.2/Phase 2 表）；
 > 可行性评估：awake = 防睡眠，`IOPMAssertionCreate` 公开 API，预估 <1 周，无 TCC 权限摩擦。
 
@@ -148,6 +148,9 @@ AwakeDuration: .indefinite | .minutes(Int)   // 1...1440，preset = .minutes(30/
 4. **倒计时为墙钟**：系统睡眠期间时间照走，唤醒后剩余时间按真实流逝计算（不暂停）。
 
 ## 9. 留给 builder 的（计划阶段定）
+
+> **回填（2026-12-16）**：以下各项已在实施计划定稿，见
+> `docs/superpowers/plans/2026-12-15-handybar-phase2-awake.md` §「Builder 决策」D1–D7。
 
 - 自定义时长输入的具体交互（TextField 即时校验 vs 确认按钮）与越界提示文案。
 - Timer 实现选型（`Timer.scheduledTimer` vs `DispatchSourceTimer`，MainActor 归属）。

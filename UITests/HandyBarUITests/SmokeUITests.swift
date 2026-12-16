@@ -104,6 +104,30 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "upscaler window title missing")
     }
 
+    // MARK: - Awake window launch hook (地基④ Task 6)
+
+    /// `HANDBAR_OPEN_AWAKE=1` opens the standalone awake window at launch
+    /// （与 HANDBAR_OPEN_UPSCALER 对称；XCUITest 无法点菜单栏图标的既知限制，
+    /// 钩子绕过该限制；执行环境同既有 UI 套件——owner GUI 会话人工验收）。
+    func test_launch_hook_opens_awake_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_AWAKE"] = "1"
+        app.launch()
+
+        // The main toggle is the awake window's signature element.
+        let toggle = app.staticTexts["Keep system awake"]
+        let toggleZh = app.staticTexts["保持系统唤醒"]
+        XCTAssertTrue(waitAnyExistence(of: [toggle, toggleZh], timeout: 15),
+                      "awake window did not open via HANDBAR_OPEN_AWAKE=1")
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Keep Awake' OR title == '保持唤醒'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "awake window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because
