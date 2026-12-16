@@ -18,6 +18,258 @@
         }
       }
     },
+    "awake.allowDisplaySleep" : {
+      "comment" : "Toggle allowing the display to sleep while the system stays awake.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow display sleep"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许显示器睡眠"
+          }
+        }
+      }
+    },
+    "awake.duration.120m" : {
+      "comment" : "Duration option: 2 hours.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 hours"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2 小时"
+          }
+        }
+      }
+    },
+    "awake.duration.30m" : {
+      "comment" : "Duration option: 30 minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 minutes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "30 分钟"
+          }
+        }
+      }
+    },
+    "awake.duration.60m" : {
+      "comment" : "Duration option: 1 hour.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 hour"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 小时"
+          }
+        }
+      }
+    },
+    "awake.duration.custom" : {
+      "comment" : "Duration option: a custom number of minutes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义"
+          }
+        }
+      }
+    },
+    "awake.duration.custom.error" : {
+      "comment" : "Error shown when the custom duration is not a whole number of minutes between 1 and 1440.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a whole number of minutes between 1 and 1440."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入 1–1440 之间的整数分钟数。"
+          }
+        }
+      }
+    },
+    "awake.duration.custom.placeholder" : {
+      "comment" : "Placeholder of the custom-duration minutes field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutes (1–1440)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分钟数（1–1440）"
+          }
+        }
+      }
+    },
+    "awake.duration.indefinite" : {
+      "comment" : "Duration option: hold the assertion indefinitely.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indefinite"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无限期"
+          }
+        }
+      }
+    },
+    "awake.duration.label" : {
+      "comment" : "Label of the duration picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duration"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "时长"
+          }
+        }
+      }
+    },
+    "awake.error.acquire" : {
+      "comment" : "Error shown when the power assertion cannot be created.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not create the power assertion; nothing is being held awake."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法创建电源断言，未能保持唤醒。"
+          }
+        }
+      }
+    },
+    "awake.remaining.format" : {
+      "comment" : "Status line while a timed duration is running. %1$@ is the remaining-time text.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remaining %1$@ · expires automatically"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩余 %1$@ · 到点自动失效"
+          }
+        }
+      }
+    },
+    "awake.status.active.indefinite" : {
+      "comment" : "Status line while the assertion is held indefinitely.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active — indefinitely"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "激活中——无限期"
+          }
+        }
+      }
+    },
+    "awake.status.inactive" : {
+      "comment" : "Status line while the module is inactive.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inactive — the system sleeps per your power settings."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未激活——系统按电源设置睡眠。"
+          }
+        }
+      }
+    },
+    "awake.toggle.label" : {
+      "comment" : "Main toggle that starts or stops keeping the system awake.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep system awake"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持系统唤醒"
+          }
+        }
+      }
+    },
     "category.productivity.title" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1137,6 +1389,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这张图片约 %1$lld 万像素，处理会明显变慢。你仍然可以继续。"
+          }
+        }
+      }
+    },
+    "window.awake.title" : {
+      "comment" : "Title of the standalone awake window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep Awake"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保持唤醒"
           }
         }
       }
