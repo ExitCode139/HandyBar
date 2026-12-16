@@ -472,16 +472,20 @@ final class PickerOverlayController {
             return window
         }
         isShowing = true
-        // ESC 投递（owner 验收二轮）：激活 + 光标所在窗 makeKey + 双 monitor。
-        // activate 让常见路径（展示后直接 ESC）走干净的本地消费；但焦点一旦
-        // 被抢（Cmd-Tab/点别处）key 态丢失，单靠 key 态投递 ESC 会再死——
-        // monitor 不依赖 key 态，全路径兜底（见 installEscMonitors）。
-        // 热键按下 = 用户意图，协作式 activate()（14+ 非弃用 API）应被系统满足；
-        // 备 = activate(ignoringOtherApps: true)（已弃用但确定生效）。
-        NSApp.activate()
+        // ESC 投递（owner 验收三轮定案）：**必须强制激活**。
+        // 根因链：macOS 14+ 协作式激活是「请求」，系统对 LSUIElement 菜单栏 app
+        // 默认拒绝（防抢焦点；Apple DTS 确认 FB23508310）→ 协作式 activate() 在
+        // owner 机（15.8.3）被拒 → app 未激活 → 本地 monitor 收不到 keyDown；
+        // 全局 monitor 又需 Input Monitoring TCC（未授予、无提示、静默丢弃）→
+        // ESC 两条路全死（owner 实证「窗口不在最顶层不响应 ESC」）。
+        // 定案：activate(ignoringOtherApps: true)——已弃用但菜单栏 app 在 14/15/26
+        // 确定生效（Apple 确认仍被广泛依赖，删除会 breaking 数千 app）。
+        // 激活后 app 成前台 → 本地 monitor 截获 ESC 并消费；全局 monitor 留作
+        // 「取色中切走 app」的尽力兜底（需 Input Monitoring 才生效，见下诚实说明）。
+        NSApp.activate(ignoringOtherApps: true)
         let cursor = NSEvent.mouseLocation  // AppKit 全局（与 window.frame 同空间）
         let target = windows.first { $0.frame.contains(cursor) } ?? windows.last
-        target?.makeKey()
+        target?.makeKeyAndOrderFront(nil)
         installEscMonitors()
     }
 
@@ -496,13 +500,16 @@ final class PickerOverlayController {
         escLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             guard event.keyCode == 53 else { return event }
+            NSLog("[ColorPicker] ESC caught via LOCAL monitor (app active)")
             self.cancelPicking()
             return nil
         }
         escGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.keyCode == 53 else { return }
+            NSLog("[ColorPicker] ESC caught via GLOBAL monitor (app inactive; needs Input Monitoring TCC)")
             self.cancelPicking()
         }
+        NSLog("[ColorPicker] ESC monitors installed (local + global)")
     }
 
     /// 取消取色 = controller.cancel() + 销毁全部覆盖窗（与视图 requestCancel 同路径；
