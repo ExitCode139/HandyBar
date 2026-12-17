@@ -126,12 +126,28 @@ final class PickerOverlayView: NSView {
     // MARK: 事件
 
     override func mouseMoved(with event: NSEvent) {
-        let viewPoint = convert(event.locationInWindow, from: nil)
+        refresh(toViewPoint: convert(event.locationInWindow, from: nil), timestamp: event.timestamp)
+    }
+
+    /// 视图局部点 → 捕获 + 置脏（mouseMoved 与初始种子共用单一出处）。
+    private func refresh(toViewPoint viewPoint: NSPoint, timestamp: TimeInterval) {
         lastViewPoint = viewPoint
         let cgGlobal = Self.cgGlobal(of: viewPoint, windowFrame: window?.frame)
         lastCGGlobal = cgGlobal ?? lastCGGlobal
-        captureIfDue(cgGlobal: lastCGGlobal, timestamp: event.timestamp)
+        captureIfDue(cgGlobal: lastCGGlobal, timestamp: timestamp)
         needsDisplay = true
+    }
+
+    /// 初始种子（owner 验收 2026-12-17：按热键后不动鼠标，loupe/hex 不出现，
+    /// 移动一下鼠标才出现）。根因：展示路径原以首次 mouseMoved 为唯一捕获触发——
+    /// 光标静止即无 mouseMoved，draw 无缓冲早退。此处按当前光标位置同步补一次
+    /// 捕获；调用方（show()）只对光标所在面板调用，其余屏面板仍待鼠标进入。
+    /// timestamp 用 systemUptime——与 event.timestamp 同时钟源（节流基准不漂移）。
+    func seedInitialCapture() {
+        guard let window else { return }
+        let windowPoint = window.convertPoint(fromScreen: NSEvent.mouseLocation)
+        refresh(toViewPoint: convert(windowPoint, from: nil),
+                timestamp: ProcessInfo.processInfo.systemUptime)
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -496,8 +512,11 @@ final class PickerOverlayController {
         // firstResponder 重申（iTerm2 OpenQuickly 同序：makeKeyAndOrderFront →
         // makeFirstResponder）：确保 keyDown 落到视图（视图持 keyDown ESC 处理）。
         // 创建循环内的赋值在面板成 key 时可能被 AppKit 重置——这里钉死。
+        // 初始种子：光标所在面板按当前光标位置同步补一次捕获——loupe/hex 热键
+        // 后即出现，无需先动鼠标（owner 验收 2026-12-17：不动鼠标则小窗不出现）。
         if let target, let view = target.contentView {
             target.makeFirstResponder(view)
+            (view as? PickerOverlayView)?.seedInitialCapture()
         }
         NSLog("[ColorPicker] overlay shown (nonactivating panel); target key=\(target?.isKeyWindow ?? false), appActive=\(NSApp.isActive)")
         installEscMonitors()
