@@ -121,11 +121,24 @@ struct AwakeWindowView: View {
     // MARK: - 绑定
 
     /// 主开关绑定：读 `isActive`；写 = activate / deactivate。
+    /// 激活前静默提交：自定义输入框若有**有效**值，先写入再激活，使激活采用
+    /// 自定义时长（防「填了分钟未按回车就勾选 → 激活用旧时长、UI 却仍显示自定义」
+    /// 的漂移）。空/无效 → 静默跳过、**不**弹错误（用户可能尚未填完）；picker 的
+    /// 自定义显示由防冲掉守卫（setPickerSelection）保住，待其补填提交。
     private var mainToggleBinding: Binding<Bool> {
         Binding(
             get: { awake.isActive },
             set: { newValue in
-                if newValue { awake.activate() } else { awake.deactivate() }
+                if newValue {
+                    if pickerSelection == .custom,
+                       let minutes = Int(customMinutes.trimmingCharacters(in: .whitespaces)),
+                       (AwakeDuration.minMinutes...AwakeDuration.maxMinutes).contains(minutes) {
+                        awake.selectDuration(.minutes(minutes))
+                    }
+                    awake.activate()
+                } else {
+                    awake.deactivate()
+                }
             }
         )
     }
@@ -193,17 +206,28 @@ struct AwakeWindowView: View {
         }
         switch duration {
         case .indefinite:
-            pickerSelection = .indefinite
+            setPickerSelection(.indefinite)
         case .minutes(30):
-            pickerSelection = .m30
+            setPickerSelection(.m30)
         case .minutes(60):
-            pickerSelection = .m60
+            setPickerSelection(.m60)
         case .minutes(120):
-            pickerSelection = .m120
+            setPickerSelection(.m120)
         case .minutes(let minutes):
             pickerSelection = .custom
             customMinutes = String(minutes)
         }
+    }
+
+    /// 防冲掉守卫（owner 验收：选「自定义」→ 勾选「保持系统唤醒」→「自定义」跳走）。
+    /// 根因：custom 哨兵是纯视图态——选中它不写控制器 `selectedDuration`（D1），
+    /// 此刻并无「自定义时长」值存在；激活用旧时长，同步随即把 picker 冲回旧值。
+    /// 守卫：用户停在「自定义」（分钟待输入/已提交）时，控制器侧的预设/无限期
+    /// 不得改写 picker 显示。控制器仍为真源——状态行/剩余行照常反映实际生效
+    /// 时长，不伪造；此处只保住用户的自定义编辑态，待其提交分钟或改选其他项。
+    private func setPickerSelection(_ option: DurationOption) {
+        if pickerSelection == .custom && option != .custom { return }
+        pickerSelection = option
     }
 
     // MARK: - 剩余时间格式化
