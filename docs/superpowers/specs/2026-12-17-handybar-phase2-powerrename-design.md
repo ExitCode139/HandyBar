@@ -1,6 +1,6 @@
 # HandyBar Phase 2 · 地基⑦ 设计：PowerRename 批量重命名（A 级模块第四个）
 
-> 2026-12-17 · 状态：**builder check 已完成（2026-12-17：Q1 链式/交换 = owner 拍板严格跳过；Q2 正则模板语义 / Q3 大小写自碰撞 / Q4 列表生命周期 = 主代理裁决回填）；待 owner 批准** · 分支：`phase2-powerrename`（自 main `0a0dc60`）
+> 2026-12-17 · 状态：**owner 批准（2026-12-17）**（builder check 2026-12-17 已完成：Q1 链式/交换 = owner 拍板严格跳过；Q2 正则模板语义 / Q3 大小写自碰撞 / Q4 列表生命周期 = 主代理裁决回填） · 分支：`phase2-powerrename`（自 main `0a0dc60`）
 > 上游决策：roadmap「⑦ A 级模块逐个上线」（主设计文档 §5.2 Phase 2 表：awake → ColorPicker → PowerOCR → **PowerRename** → ImageResizer → LightSwitch → Hosts；④⑤⑥ 已按此表落地）。
 > owner 拍板（2026-12-17）：**v1 范围 = 最小集**——字面查找/替换 + 正则开关 + 实时预览表 + 应用 + 撤销日志 + 冲突跳过报告；默认提案（实时预览、应用前确认、撤销日志、同名冲突跳过不覆盖）随选项一并通过。
 
