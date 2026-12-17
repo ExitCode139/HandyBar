@@ -1,5 +1,8 @@
 import SwiftUI
 import AppKit
+// 热键常量 kVK_ANSI_C / optionKey|shiftKey（ColorPickerSession 构造参数）——
+// AppKit 导入不传递这些 Carbon 常量（swiftc probe 2026-12-17 证实），须显式导入。
+import Carbon
 import Combine
 import HandyBarKit
 import os
@@ -182,7 +185,10 @@ struct MenuBarLabelView: View {
 final class ColorPickerSession: ObservableObject {
     private let controller: ColorPickerController
     private let overlay: PickerOverlayController
-    private let hotKey = HotKeyRegistrar()
+    // 热键泛化（PowerOCR Task 1，D6）：显式实例配置——⌥⇧C/"HBPK"/id 1 = 原硬编码
+    // 行为字节级不变（ColorPicker 侧唯一触碰）。
+    private let hotKey = HotKeyRegistrar(keyCode: kVK_ANSI_C, modifiers: optionKey | shiftKey,
+                                         signature: 0x4842504b /* "HBPK" */, id: 1)
     private var cancellables: Set<AnyCancellable> = []
 
     init(engine: ColorCaptureEngine, controller: ColorPickerController) {

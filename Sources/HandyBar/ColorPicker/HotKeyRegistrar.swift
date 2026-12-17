@@ -2,7 +2,10 @@ import Foundation
 import Carbon
 import os
 
-/// Carbon 全局热键薄封装（Task 5）：⌥⇧C（kVK_ANSI_C = 8 + optionKey|shiftKey）触发取色。
+/// Carbon 全局热键薄封装（Task 5；PowerOCR Task 1 泛化，D6）：每实例经 init 配置
+/// （keyCode/modifiers/signature/id）——ColorPickerSession 挂 ⌥⇧C（kVK_ANSI_C = 0x08
+/// + optionKey|shiftKey，signature "HBPK"/id 1）；PowerOCR（Task 5/6）将挂第二实例
+/// ⌥⇧O（kVK_ANSI_O = 0x1F，signature "HBOC"/id 2）。
 ///
 /// ## SDK 核实记录（Step 1，头文件为准）
 /// - `RegisterEventHotKey(UInt32 keyCode, UInt32 modifiers, EventHotKeyID, EventTargetRef?,
@@ -18,6 +21,8 @@ import os
 ///   （CarbonEvents.h:4498）；hotkey id 经 `kEventParamDirectObject` 携带
 ///   （`typeEventHotKeyID = 'hkid'`，CarbonEvents.h:376/4685）。
 /// - `kVK_ANSI_C = 0x08`（Events.h:205）；`optionKey`/`shiftKey` 修饰常量（Events.h:126/124）。
+/// - `kVK_ANSI_O = 0x1F`（Events.h:227——PowerOCR Task 1 于 2026-12-17 grep
+///   MacOSX26.2 SDK 头文件核实，与 brief 钉值一致）。
 /// - `GetEventParameter` 的 name/type 参数 Swift 导入为 `EventParamName`/`EventParamType`
 ///   （= UInt32）——常量需显式 `UInt32(...)` 桥接（swiftc probe 2026-12-16 证实）。
 ///
@@ -26,10 +31,20 @@ import os
 /// 调 @MainActor controller（无需 hop）。install/uninstall 亦须主线程（头文件 "Not thread safe"；
 /// T6 从 app 主线程接线）。
 final class HotKeyRegistrar {
-    private static let logger = Logger(subsystem: "com.exitcode139.handybar", category: "ColorPicker")
+    private static let logger = Logger(subsystem: "com.exitcode139.handybar", category: "HotKey")
 
-    /// 热键 ID：signature "HBPK"（HandyBar Picker）+ id 1。头文件：同 app 内同组合唯一。
-    private static let hotKeyID = EventHotKeyID(signature: 0x4842504b, id: 1)
+    /// 热键配置（实例化，PowerOCR Task 1 泛化——原硬编码 "HBPK"/id 1 静态值）。
+    /// 头文件：同 app 内同一组合只能注册一次；signature+id 用于事件 id 校验
+    /// （C 闭包经 HandlerBox 取用，保持无捕获）。
+    private let hotKeyID: EventHotKeyID
+    private let keyCode: Int
+    private let modifiers: Int
+
+    init(keyCode: Int, modifiers: Int, signature: UInt32, id: UInt32) {
+        self.keyCode = keyCode
+        self.modifiers = modifiers
+        self.hotKeyID = EventHotKeyID(signature: signature, id: id)
+    }
 
     private var hotKeyRef: EventHotKeyRef?
     private var eventHandlerRef: EventHandlerRef?
@@ -45,11 +60,13 @@ final class HotKeyRegistrar {
             return false
         }
 
-        let box = HandlerBox(handler: handler)
+        let box = HandlerBox(handler: handler, signature: hotKeyID.signature, id: hotKeyID.id)
         let userData = Unmanaged.passRetained(box).toOpaque()
         handlerUserData = userData
 
         // C 约定 handler：校验 hotkey id（防误投递）→ 取 box → 调闭包。主线程派发。
+        // 泛化（PowerOCR Task 1）：id 校验数据改经 box 携带的实例 signature/id——
+        // 闭包本身保持无捕获（EventHandlerUPP C 约定），一切状态经 userData 指针。
         let upp: EventHandlerUPP = { _, eventRef, rawUserData -> OSStatus in
             guard let eventRef, let rawUserData else { return noErr }
             var hkID = EventHotKeyID()
@@ -61,10 +78,9 @@ final class HotKeyRegistrar {
                 MemoryLayout<EventHotKeyID>.size,
                 nil,
                 &hkID)
-            guard paramStatus == noErr,
-                  hkID.signature == HotKeyRegistrar.hotKeyID.signature,
-                  hkID.id == HotKeyRegistrar.hotKeyID.id else { return noErr }
+            guard paramStatus == noErr else { return noErr }
             let box = Unmanaged<HandlerBox>.fromOpaque(rawUserData).takeUnretainedValue()
+            guard hkID.signature == box.signature, hkID.id == box.id else { return noErr }
             box.handler()
             return noErr
         }
@@ -80,15 +96,15 @@ final class HotKeyRegistrar {
         }
 
         var ref: EventHotKeyRef?
-        let status = RegisterEventHotKey(UInt32(kVK_ANSI_C),
-                                         UInt32(optionKey | shiftKey),
-                                         Self.hotKeyID,
+        let status = RegisterEventHotKey(UInt32(keyCode),
+                                         UInt32(modifiers),
+                                         hotKeyID,
                                          GetApplicationEventTarget(),
                                          0,
                                          &ref)
         guard status == noErr, let ref else {
             // 失败回滚：先摘事件 handler（停投递），再 release box——不留半套、不泄漏。
-            Self.logger.error("RegisterEventHotKey(⌥⇧C) failed: OSStatus \(status) — hotkey NOT active")
+            Self.logger.error("RegisterEventHotKey failed (signature \(self.hotKeyID.signature), id \(self.hotKeyID.id)): OSStatus \(status) — hotkey NOT active")
             if eventHandlerRef != nil {
                 RemoveEventHandler(eventHandlerRef)
                 eventHandlerRef = nil
@@ -125,9 +141,17 @@ final class HotKeyRegistrar {
         }
     }
 
-    /// 闭包持有盒（C handler 无捕获 → 经 userData 指针取回）。
+    /// 闭包持有盒（C handler 无捕获 → 经 userData 指针取回）。泛化（PowerOCR Task 1）：
+    /// 携带实例 signature/id——C 闭包据此校验事件 hotkey id（原引用静态
+    /// `HotKeyRegistrar.hotKeyID`）。
     private final class HandlerBox {
         let handler: () -> Void
-        init(handler: @escaping () -> Void) { self.handler = handler }
+        let signature: UInt32
+        let id: UInt32
+        init(handler: @escaping () -> Void, signature: UInt32, id: UInt32) {
+            self.handler = handler
+            self.signature = signature
+            self.id = id
+        }
     }
 }
