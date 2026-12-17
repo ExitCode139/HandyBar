@@ -158,6 +158,36 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "color-picker window title missing")
     }
 
+    // MARK: - PowerOCR text-history window launch hook（地基⑥ Task 6）
+
+    /// `HANDBAR_OPEN_POWEROCR=1` opens the standalone PowerOCR text-history
+    /// window at launch（与 HANDBAR_OPEN_COLORPICKER 对称；XCUITest 无法点
+    /// 菜单栏图标的既知限制，钩子绕过该限制；执行环境同既有 UI 套件——
+    /// owner GUI 会话人工验收，只写不跑）。
+    func test_launch_hook_opens_powerocr_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_POWEROCR"] = "1"
+        app.launch()
+
+        // Signature element: the window shows the empty-state hint on a fresh
+        // history, but host UserDefaults may persist between runs — accept the
+        // empty-state text OR the Clear button (present whenever history is
+        // non-empty); either proves the window opened with history content.
+        let empty = app.staticTexts["No text yet. Press ⌥⇧O anywhere to capture some."]
+        let emptyZh = app.staticTexts["还没有识别文本。随时按 ⌥⇧O 框选识别。"]
+        let clear = app.buttons["Clear"]
+        let clearZh = app.buttons["清空"]
+        XCTAssertTrue(waitAnyExistence(of: [empty, emptyZh, clear, clearZh], timeout: 15),
+                      "power-ocr window did not open via HANDBAR_OPEN_POWEROCR=1")
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Power OCR' OR title == '文字识别'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "power-ocr window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because

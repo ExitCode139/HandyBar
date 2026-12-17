@@ -635,6 +635,78 @@
         }
       }
     },
+    "powerocr.history.clear" : {
+      "comment" : "Button that clears the text history.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空"
+          }
+        }
+      }
+    },
+    "powerocr.history.empty" : {
+      "comment" : "Empty-state hint in the text-history window when no text has been recognized yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No text yet. Press ⌥⇧O anywhere to capture some."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有识别文本。随时按 ⌥⇧O 框选识别。"
+          }
+        }
+      }
+    },
+    "powerocr.mode.hint" : {
+      "comment" : "Overlay hint line: drag to select text, Esc cancels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag to select text · Esc to cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖拽框选文字 · Esc 取消"
+          }
+        }
+      }
+    },
+    "powerocr.recognizing" : {
+      "comment" : "Recognizing label shown over the selection while OCR runs; delayed 0.3s to avoid flicker on fast recognition.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recognizing…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "识别中…"
+          }
+        }
+      }
+    },
     "settings.about.license" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1551,6 +1623,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取色器"
+          }
+        }
+      }
+    },
+    "window.power-ocr.title" : {
+      "comment" : "Title of the standalone PowerOCR text-history window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Power OCR"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字识别"
           }
         }
       }

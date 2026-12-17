@@ -95,6 +95,7 @@ struct HandyBarPanelView: View {
         "image-upscaler": "upscaler",
         "awake": "awake",
         "color-picker": "color-picker",
+        "power-ocr": "power-ocr",
     ]
 
     /// Tap action for available module rows: open the module's window and
