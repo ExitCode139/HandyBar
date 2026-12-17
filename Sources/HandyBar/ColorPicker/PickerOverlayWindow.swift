@@ -45,19 +45,31 @@ enum OverlayCoordinates {
 
 // MARK: - 覆盖窗
 
-/// 每屏一个的透明覆盖窗：borderless、`.screenSaver` 级、非激活展示。
+/// 每屏一个的透明覆盖窗：borderless、`.screenSaver` 级、**非激活面板**。
 /// 级别选择（记录）：`.screenSaver`（NSWindow.Level.screenSaver）——高于 .popUpMenu/.statusBar，
 /// 覆盖全部普通窗口；配合 collectionBehavior 的 .canJoinAllSpaces + .fullScreenAuxiliary
 /// 覆盖所有 Space（含全屏 app 之上）。
-/// key 状态说明（owner 验收裁决）：原非激活展示（orderFrontRegardless）实测收不到
-/// keyDown——ESC 无响应（task-5 结转 concern 应验）。show() 现改为展示后
-/// NSApp.activate() + 光标所在窗 makeKey → ESC 可用；首击语义仍由
-/// acceptsFirstMouse=true 保障（终审 I1），与激活互补无冲突。
-final class PickerOverlayWindow: NSWindow {
-    /// borderless 窗默认不可成 key——放开（app 被点击激活后 keyDown/ESC 需要 key 态）；
-    /// 但绝不做 main 窗。
+///
+/// **非激活面板（owner 验收四轮定案）**：基类必须是 `NSPanel` + `.nonactivatingPanel`
+/// 样式（show() 注入）——这是「全局热键唤出、其他 app 保持前台时仍需接收键盘」的
+/// 标准解法（iTerm2 OpenQuickly / Electron ask-panel / tauri overlay 同构）。原理：
+/// 非激活面板可在**不激活所属 app** 的情况下成为 key window 并接收 keyDown
+/// （Apple：「type into a nonactivating panel … everything you'd … with a key window」）。
+/// 因此 ESC 投递**不依赖 app 激活**——彻底绕开 macOS 14+ 协作式激活对 LSUIElement
+/// 的拒绝（Xcode 等强活跃 app 前台时尤甚；Apple DTS FB23508310）。
+/// 附带收益：不抢焦点、不切菜单栏、无 Dock 图标——正是原设计「非激活展示」的本意。
+final class PickerOverlayWindow: NSPanel {
+    /// borderless 窗默认不可成 key——放开（非激活面板收 keyDown/ESC 需要 key 态）；
+    /// 但绝不做 main 窗（NSPanel 默认亦不可 main）。
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+    /// **必须 false**：NSPanel 默认 app 失活即隐藏；本面板所属 app 恒非激活
+    /// （非激活面板的存在意义），默认值会让 WindowServer 把面板丢掉/二次唤出即
+    /// 消失（iTerm2 OpenQuicklyWindow 同坑注释）。
+    override var hidesOnDeactivate: Bool {
+        get { false }
+        set { super.hidesOnDeactivate = newValue }
+    }
 }
 
 // MARK: - 覆盖视图（loupe + 交互）
@@ -429,12 +441,10 @@ final class PickerOverlayController {
         self.onCancel = onCancel
     }
 
-    /// 全部屏幕展示覆盖窗。**key 态裁决（owner 验收）**：原设计非激活展示
-    /// （orderFrontRegardless、不抢 key）——验收证实非激活窗收不到 keyDown，ESC
-    /// 无响应（task-5 结转 concern 应验）。裁决启用预记录的回退方案：展示后激活
-    /// app 并把光标所在窗置 key → ESC/右键全通。代价（已知并接受）：激活 HandyBar
-    /// 会短暂把前台 app 焦点让出（系统级取色器标准行为），取色/取消后由用户下次
-    /// 点击收回焦点。
+    /// 全部屏幕展示覆盖窗。**非激活面板（owner 验收四轮定案）**：覆盖窗为 NSPanel +
+    /// `.nonactivatingPanel`——展示后把光标所在面板 makeKeyAndOrderFront（置 key 但
+    /// **不激活 app**）。ESC 由面板 key 态下的视图 keyDown 处理，不依赖 app 激活，
+    /// 故任何 app（含 Xcode）前台时都可用；且不抢焦点、不切菜单栏（设计本意）。
     func show() {
         guard !isShowing else { return }
         let screens = NSScreen.screens
@@ -447,7 +457,7 @@ final class PickerOverlayController {
         windows = screens.indices.map { index in
             let screen = screens[index]
             let window = PickerOverlayWindow(contentRect: screen.frame,
-                                             styleMask: .borderless,
+                                             styleMask: [.borderless, .nonactivatingPanel],
                                              backing: .buffered, defer: false)
             window.level = .screenSaver
             window.isOpaque = false
@@ -472,20 +482,24 @@ final class PickerOverlayController {
             return window
         }
         isShowing = true
-        // ESC 投递（owner 验收三轮定案）：**必须强制激活**。
-        // 根因链：macOS 14+ 协作式激活是「请求」，系统对 LSUIElement 菜单栏 app
-        // 默认拒绝（防抢焦点；Apple DTS 确认 FB23508310）→ 协作式 activate() 在
-        // owner 机（15.8.3）被拒 → app 未激活 → 本地 monitor 收不到 keyDown；
-        // 全局 monitor 又需 Input Monitoring TCC（未授予、无提示、静默丢弃）→
-        // ESC 两条路全死（owner 实证「窗口不在最顶层不响应 ESC」）。
-        // 定案：activate(ignoringOtherApps: true)——已弃用但菜单栏 app 在 14/15/26
-        // 确定生效（Apple 确认仍被广泛依赖，删除会 breaking 数千 app）。
-        // 激活后 app 成前台 → 本地 monitor 截获 ESC 并消费；全局 monitor 留作
-        // 「取色中切走 app」的尽力兜底（需 Input Monitoring 才生效，见下诚实说明）。
-        NSApp.activate(ignoringOtherApps: true)
+        // ESC 投递（owner 验收四轮定案）：**非激活面板，不激活 app**。
+        // 覆盖窗是 NSPanel + .nonactivatingPanel（见类注释）——能在 app 不激活时
+        // 成 key window 并收 keyDown，ESC 由视图 keyDown 直接处理（主路径）。
+        // 故此处**不再 NSApp.activate**：激活既非必需（面板自带 key 态），又会
+        // 抢焦点/切菜单栏（与「非激活展示」设计本意相悖），且 macOS 14+ 协作式
+        // 激活对 LSUIElement 本就可能被拒（Xcode 前台实证，Apple DTS FB23508310）。
+        // makeKeyAndOrderFront：把光标所在屏的面板置 key（非激活面板——置 key 但
+        // 不激活 app）；其余屏面板保持展示（orderFrontRegardless 已 show）。
         let cursor = NSEvent.mouseLocation  // AppKit 全局（与 window.frame 同空间）
         let target = windows.first { $0.frame.contains(cursor) } ?? windows.last
         target?.makeKeyAndOrderFront(nil)
+        // firstResponder 重申（iTerm2 OpenQuickly 同序：makeKeyAndOrderFront →
+        // makeFirstResponder）：确保 keyDown 落到视图（视图持 keyDown ESC 处理）。
+        // 创建循环内的赋值在面板成 key 时可能被 AppKit 重置——这里钉死。
+        if let target, let view = target.contentView {
+            target.makeFirstResponder(view)
+        }
+        NSLog("[ColorPicker] overlay shown (nonactivating panel); target key=\(target?.isKeyWindow ?? false), appActive=\(NSApp.isActive)")
         installEscMonitors()
     }
 
