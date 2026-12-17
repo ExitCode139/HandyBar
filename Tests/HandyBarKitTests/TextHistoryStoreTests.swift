@@ -109,18 +109,16 @@ final class TextHistoryStoreTests: XCTestCase {
         XCTAssertEqual(TextHistoryStore(userDefaults: defaults).entries, [])
     }
 
-    // 9. 防御解码：重复/超限数据 → 解码后去重 + 截断（对外部篡改/遗留数据鲁棒）
+    // 9. 防御解码：重复/超限数据 → 解码后去重 + 截断（对外部篡改/遗留数据鲁棒）。
+    //    重复项放在前 32 窗口内（index 1），使去重真正改变存活窗口：正确解码
+    //    （去重+截断）→ 32 条唯一；只截断不去重的实现窗口含重复且丢掉 text-31。
     func test_decode_dedups_and_truncates_stored_history() {
-        // 35 条互异 + 末尾 1 条重复 = 36 条（超限且含重复）
-        var stored: [String] = (0..<35).map { "text-\($0)" }
-        stored.append("text-0")                // 重复条目
+        var stored = (0..<32).map { "text-\($0)" }
+        stored.insert("text-0", at: 1)         // 33 条，重复在 index 1（窗口内）
         let data = try! JSONEncoder().encode(stored)
         defaults.set(data, forKey: "powerocr.history")
 
         let entries = TextHistoryStore(userDefaults: defaults).entries
-        XCTAssertEqual(entries.count, 32)      // 去重后 35 → 截断至 32
-        XCTAssertEqual(entries.first, "text-0")
-        XCTAssertEqual(entries.last, "text-31")
-        XCTAssertFalse(entries.contains("text-32"))   // 超限尾部被截断
+        XCTAssertEqual(entries, Array((0..<32).map { "text-\($0)" }))   // 全等断言
     }
 }
