@@ -518,7 +518,6 @@ final class PickerOverlayController {
             target.makeFirstResponder(view)
             (view as? PickerOverlayView)?.seedInitialCapture()
         }
-        NSLog("[ColorPicker] overlay shown (nonactivating panel); target key=\(target?.isKeyWindow ?? false), appActive=\(NSApp.isActive)")
         installEscMonitors()
     }
 
@@ -533,16 +532,13 @@ final class PickerOverlayController {
         escLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
             guard event.keyCode == 53 else { return event }
-            NSLog("[ColorPicker] ESC caught via LOCAL monitor (app active)")
             self.cancelPicking()
             return nil
         }
         escGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.keyCode == 53 else { return }
-            NSLog("[ColorPicker] ESC caught via GLOBAL monitor (app inactive; needs Input Monitoring TCC)")
             self.cancelPicking()
         }
-        NSLog("[ColorPicker] ESC monitors installed (local + global)")
     }
 
     /// 取消取色 = controller.cancel() + 销毁全部覆盖窗（与视图 requestCancel 同路径；
