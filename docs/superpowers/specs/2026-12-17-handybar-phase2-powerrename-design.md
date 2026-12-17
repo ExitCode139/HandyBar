@@ -1,6 +1,6 @@
 # HandyBar Phase 2 · 地基⑦ 设计：PowerRename 批量重命名（A 级模块第四个）
 
-> 2026-12-17 · 状态：**待 builder check + owner 批准** · 分支：`phase2-powerrename`（自 main `0a0dc60`）
+> 2026-12-17 · 状态：**builder check 已完成（2026-12-17：Q1 链式/交换 = owner 拍板严格跳过；Q2 正则模板语义 / Q3 大小写自碰撞 / Q4 列表生命周期 = 主代理裁决回填）；待 owner 批准** · 分支：`phase2-powerrename`（自 main `0a0dc60`）
 > 上游决策：roadmap「⑦ A 级模块逐个上线」（主设计文档 §5.2 Phase 2 表：awake → ColorPicker → PowerOCR → **PowerRename** → ImageResizer → LightSwitch → Hosts；④⑤⑥ 已按此表落地）。
 > owner 拍板（2026-12-17）：**v1 范围 = 最小集**——字面查找/替换 + 正则开关 + 实时预览表 + 应用 + 撤销日志 + 冲突跳过报告；默认提案（实时预览、应用前确认、撤销日志、同名冲突跳过不覆盖）随选项一并通过。
 
@@ -69,6 +69,9 @@ struct RenameRule { var find: String; var replace: String; var useRegex: Bool }
   行为一致，扩展名可被模式匹配到——预览表全透明）。
 - `useRegex = false`：字面全量替换（区分大小写）；`useRegex = true`：
   NSRegularExpression 全量匹配替换（语法错误 → 整表标记规则错误，应用禁用）。
+  正则模式替换串走**模板语义**（`$1` 捕获引用，`string(byReplacingMatches:withTemplate:)`
+  自然实现——主代理裁决，builder check Q2：行业惯例（PowerToys/sed/.NET 同构）；
+  字面 `$` 的重解释透明性由实时预览表保证，A1 不受损；UI 附一行 `$1` 提示文案）。
 - `find` 为空 → 规则未定义：预览空表 + 应用禁用 + 提示文案（不当错误行）。
 - 新名 == 旧名 → 状态「无变化」（应用时跳过，不计入失败）。
 
@@ -76,9 +79,15 @@ struct RenameRule { var find: String; var replace: String; var useRegex: Bool }
 
 - `RenamePlanner.plan(files: [URL], rule: RenameRule) -> [RenameItem]`——纯函数：
   逐项产出 `(oldURL, proposedNewName, status)`；status ∈ `ready / noChange /
-  conflict / invalid / ruleError`。冲突判定 = 目标路径磁盘已存在（排除文件自身）
-  **或** 计划内新名重复（先产出者保留，后产者 conflict——顺序 = 文件列表顺序，
-  如实记录）。
+  conflict / invalid / ruleError`。冲突判定 = 目标路径磁盘已存在（**排除自身 =
+  同文件判定**：NSURL resource identifier 比对，覆盖大小写不敏感卷上的
+  case-variant 自碰撞——主代理裁决，builder check Q3）**或** 计划内新名重复
+  （先产出者保留，后产者 conflict——顺序 = 文件列表顺序，如实记录；
+  重名检测尊重卷的大小写敏感性）。大小写专属重命名（`file.txt → FILE.TXT`）=
+  `ready`（moveItem 元数据级成功），非 conflict 亦非 noChange（noChange = 精确
+  字符串相等）。**同批链式/交换**（A→B 且 B→C，或 A↔B）按「目标磁盘存在」
+  → conflict 跳过，不做两阶段临时名 staging——owner 拍板（builder check Q1，
+  2026-12-17），记 §7。
 - `apply`：逐文件 `FileManager.moveItem`；部分失败不阻塞整批（逐项结果 +
   Logger 诚实记录）；成功项产出撤销记录 `[(oldURL, newURL)]`。
 - `undo(batch:)`：逆向 move，复用同一冲突规则（旧路径被占 → 跳过 + 报告）；
@@ -91,11 +100,16 @@ struct RenameRule { var find: String; var replace: String; var useRegex: Bool }
 - **应用前确认**（owner 通过默认）：确认对话框呈「将重命名 N 项，跳过 M 项
   （冲突 c / 无变化 u / 非法 i）」→ 确认才执行。
 - 执行后**结果汇总**：成功/跳过/失败计数 + 失败原因摘要 + 「撤销上一批」按钮。
+- **应用后状态（列表跟随磁盘现实）**：apply 成功后列表 URL 更新为新路径、规则
+  保留、重新 plan（可立即做第二段变换）；undo 后回退旧路径再 plan；失败项留在
+  原 URL（磁盘现实）——主代理裁决（builder check Q4），避免「列表陈旧 →
+  二次应用全失败波」。
 
 ### D5 撤销：会话内最近一批（主代理裁决）
 
 - App 级持有（窗口关闭/重开不丢；**应用重启失效**——不做持久化，PowerToys 亦无
-  跨重启撤销；记入 §7）。
+  跨重启撤销；记入 §7）。撤销槽仅最近一批：应用 B 批后 A 批不可撤销
+  （列表跟随磁盘现实，见 D4）。
 - 撤销按钮可用条件 = 批次存在且未撤销；撤销执行时逐项冲突重检（期间文件被移动/
   占用 → 跳过 + 报告，不伪造）。
 
@@ -140,6 +154,9 @@ UITests/HandyBarUITests/SmokeUITests.swift        —— POWERRENAME 用例（�
   语法错误 → ruleError）；basename-only（路径不变断言）。
 - noChange 判定；invalid（结果空名/含 `/`）；conflict（磁盘已存在/计划内重复/
   排除自身）；find 为空 → 规则未定义语义。
+- **大小写专属重命名 = ready**（resource identifier 同文件排除，非虚假 conflict；
+  builder check Q3）；**链式/交换 = conflict 跳过**（owner 拍板语义钉死）。
+- 正则**模板语义**（`$1` 捕获引用替换；builder check Q2 钉死后测试矩阵明确）。
 - apply：全成功/部分失败（逐项结果 + 不阻塞）；undo：往返一致/旧路径被占跳过/
   批次不存在幂等。
 - 模块 flip：`test_powerrename_is_available_phase2`（沿 PowerOCR flip 先例）。
@@ -165,6 +182,8 @@ owner GUI 人工验收（拖拽/选夹/预览/确认/应用/撤销/冲突报告/
 - 前缀/后缀/大小写/序号/日期令牌不在 v1（owner 最小集裁决）。
 - 受保护目录（Desktop/Documents/Downloads）首次访问可能弹系统 TCC 提示——
   正常 macOS 行为，非本模块缺陷。
+- **同批链式/交换不支持**：A→B 且 B→C（或 A↔B 交换）按冲突跳过——PowerToys
+  以两阶段临时名 staging 支持，本模块有意不实现（owner 拍板 2026-12-17）。
 
 ## 8. Approaches（讨论记录）
 
@@ -184,6 +203,11 @@ owner GUI 人工验收（拖拽/选夹/预览/确认/应用/撤销/冲突报告/
 
 **v1 范围**：owner 拍板**最小集**（字面 + 正则 + 预览 + 应用 + 撤销 + 冲突报告）；
 中等（+前缀后缀/大小写）与丰富（+序号/日期）为未来候选。
+
+**链式/交换处理**：**严格跳过 + 记已知限制（选定，owner 拍板 2026-12-17）**——
+按既有冲突规则自然落地（目标磁盘存在 → conflict），零新增算法；vs
+两阶段临时名 staging（排除：apply 算法/失败清理/撤销语义/测试面显著变重，
+0.5–1 周估算作废；PowerToys parity gap 在最小集哲学下有意接受，记 §7）。
 
 ## 9. 留给 builder 的决策
 
