@@ -215,6 +215,33 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "power-rename window title missing")
     }
 
+    // MARK: - ImageResizer window launch hook（地基⑧ Task 5）
+
+    /// `HANDBAR_OPEN_IMAGERESIZER=1` opens the standalone ImageResizer window
+    /// at launch（与 HANDBAR_OPEN_POWERRENAME 对称；XCUITest 无法点菜单栏图标的
+    /// 既知限制，钩子绕过该限制；执行环境同既有 UI 套件——owner GUI 会话人工
+    /// 验收，只写不跑）。
+    func test_launch_hook_opens_imageresizer_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_IMAGERESIZER"] = "1"
+        app.launch()
+
+        // Signature element: the preview area's empty-state hint. The file
+        // list is in-memory only (no persistence), so a fresh launch always
+        // shows the empty state — no non-empty fallback needed.
+        let empty = app.staticTexts["No files yet."]
+        let emptyZh = app.staticTexts["暂无文件"]
+        XCTAssertTrue(waitAnyExistence(of: [empty, emptyZh], timeout: 15),
+                      "image-resizer window did not open via HANDBAR_OPEN_IMAGERESIZER=1")
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Image Resizer' OR title == '图片缩放'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "image-resizer window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because

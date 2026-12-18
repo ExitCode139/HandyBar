@@ -20,6 +20,9 @@ struct HandyBarApp: App {
     // PowerRename 控制器（地基⑦）：app 生命周期——文件列表/撤销槽为内存态，
     // 关窗不清空（无持久化；语义沿 awake「关窗不断言/不影响状态」边界）。
     @StateObject private var powerRename = PowerRenameController()
+    // ImageResizer 控制器（地基⑧）：app 生命周期——文件列表/撤销槽为内存态，
+    // 关窗不清空（语义沿 PowerRename 先例；默认 planner = P24 默认规格）。
+    @StateObject private var imageResizer = ImageResizerController()
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -140,6 +143,16 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 720, height: 540)
 
+        // The standalone ImageResizer window（地基⑧ 设计 D1）：批量缩放主
+        // 窗口——规格区/文件入口/预览表/应用确认/汇总/撤销全在窗口内
+        // （P13/P14）。控制器经 environmentObject 注入（视图消费）；720×540
+        // 为 P17 定稿（与 PowerRename 同尺寸）。
+        Window(LocalizedStringKey("window.image-resizer.title"), id: "image-resizer") {
+            ImageResizerWindow()
+                .environmentObject(imageResizer)
+        }
+        .defaultSize(width: 720, height: 540)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -172,9 +185,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// window opens (and activates) at launch, `HANDBAR_OPEN_AWAKE=1` does the
 /// same for the awake window, `HANDBAR_OPEN_COLORPICKER=1` for the
 /// color-picker palette window, `HANDBAR_OPEN_POWEROCR=1` for the PowerOCR
-/// text-history window, and `HANDBAR_OPEN_POWERRENAME=1` for the PowerRename
-/// window — for UI tests and direct dev access, bypassing the "XCUITest can't
-/// click the menu bar icon" limitation. The hooks are
+/// text-history window, `HANDBAR_OPEN_POWERRENAME=1` for the PowerRename
+/// window, and `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window —
+/// for UI tests and direct dev access, bypassing the "XCUITest can't click
+/// the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
 /// menu bar icon is shown (the label is what hosts it); that's the default
 /// setting.
@@ -220,6 +234,11 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_POWERRENAME"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_POWERRENAME=1 — opening the power-rename window at launch")
                 openWindow(id: "power-rename")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            if environment["HANDBAR_OPEN_IMAGERESIZER"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_IMAGERESIZER=1 — opening the image-resizer window at launch")
+                openWindow(id: "image-resizer")
                 NSApp.activate(ignoringOtherApps: true)
             }
         }

@@ -447,6 +447,510 @@
         }
       }
     },
+    "imageresizer.add.files" : {
+      "comment" : "Button that opens a panel to choose files to resize.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Files\u2026"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6dfb\u52a0\u6587\u4ef6\u2026"
+          }
+        }
+      }
+    },
+    "imageresizer.add.folder" : {
+      "comment" : "Button that opens a panel to choose a folder whose images are added.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Folder\u2026"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u9009\u62e9\u6587\u4ef6\u5939\u2026"
+          }
+        }
+      }
+    },
+    "imageresizer.apply" : {
+      "comment" : "Primary action button; also used as the confirm button in the apply dialog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resize Images"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u7f29\u653e\u56fe\u7247"
+          }
+        }
+      }
+    },
+    "imageresizer.confirm.message" : {
+      "comment" : "Confirmation dialog body. First %lld is the number of items that will be resized; second %lld is the number of items that will be skipped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld item(s) will be resized, %lld will be skipped."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5c06\u7f29\u653e %lld \u9879\uff0c\u8df3\u8fc7 %lld \u9879\u3002"
+          }
+        }
+      }
+    },
+    "imageresizer.confirm.title" : {
+      "comment" : "Title of the apply confirmation dialog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resize images?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u7f29\u653e\u56fe\u7247\uff1f"
+          }
+        }
+      }
+    },
+    "imageresizer.custom.height" : {
+      "comment" : "Text field label for the custom height.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Height"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u9ad8"
+          }
+        }
+      }
+    },
+    "imageresizer.custom.invalid" : {
+      "comment" : "Validation error shown when the custom width or height is outside 1...10000.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a size between 1 and 10000."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u8bf7\u8f93\u5165 1\u201310000 \u4e4b\u95f4\u7684\u5c3a\u5bf8\u3002"
+          }
+        }
+      }
+    },
+    "imageresizer.custom.width" : {
+      "comment" : "Text field label for the custom width.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Width"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5bbd"
+          }
+        }
+      }
+    },
+    "imageresizer.drop.hint" : {
+      "comment" : "Hint next to the Add buttons: images or folders can be dropped onto the window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop images or folders here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u628a\u56fe\u7247\u6216\u6587\u4ef6\u5939\u62d6\u5230\u8fd9\u91cc"
+          }
+        }
+      }
+    },
+    "imageresizer.empty" : {
+      "comment" : "Empty-state hint in the preview area when no files have been added.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No files yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6682\u65e0\u6587\u4ef6"
+          }
+        }
+      }
+    },
+    "imageresizer.format.jpeg" : {
+      "comment" : "Format option: force JPEG output.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG"
+          }
+        }
+      }
+    },
+    "imageresizer.format.keep" : {
+      "comment" : "Format option: keep each file's original format.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep original"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u4fdd\u6301\u539f\u683c\u5f0f"
+          }
+        }
+      }
+    },
+    "imageresizer.format.label" : {
+      "comment" : "Label above the output-format picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u683c\u5f0f"
+          }
+        }
+      }
+    },
+    "imageresizer.format.png" : {
+      "comment" : "Format option: force PNG output.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG"
+          }
+        }
+      }
+    },
+    "imageresizer.meta.hint" : {
+      "comment" : "Always-visible disclosure that metadata (EXIF) is stripped and photo orientation is baked in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadata (EXIF) is not kept; photo orientation is baked in."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u4e0d\u4fdd\u7559\u5143\u6570\u636e\uff08EXIF\uff09\uff1b\u7167\u7247\u65b9\u5411\u5df2\u70d8\u5165\u3002"
+          }
+        }
+      }
+    },
+    "imageresizer.preset.custom" : {
+      "comment" : "Preset option: enter a custom width and height.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Custom"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u81ea\u5b9a\u4e49"
+          }
+        }
+      }
+    },
+    "imageresizer.preset.large" : {
+      "comment" : "Preset option: fit inside 1920\u00d71080.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Large (1920\u00d71080)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5927 (1920\u00d71080)"
+          }
+        }
+      }
+    },
+    "imageresizer.preset.medium" : {
+      "comment" : "Preset option: fit inside 1280\u00d7720.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medium (1280\u00d7720)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u4e2d (1280\u00d7720)"
+          }
+        }
+      }
+    },
+    "imageresizer.preset.small" : {
+      "comment" : "Preset option: fit inside 854\u00d7480.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small (854\u00d7480)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5c0f (854\u00d7480)"
+          }
+        }
+      }
+    },
+    "imageresizer.preview.header" : {
+      "comment" : "Header above the file preview list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u9884\u89c8"
+          }
+        }
+      }
+    },
+    "imageresizer.quality.label" : {
+      "comment" : "Label above the JPEG quality slider (shown when the output format is lossy).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG quality"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEG \u8d28\u91cf"
+          }
+        }
+      }
+    },
+    "imageresizer.status.conflict" : {
+      "comment" : "Status word for a file whose output path already exists (skipped).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Output exists"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u8f93\u51fa\u5df2\u5b58\u5728"
+          }
+        }
+      }
+    },
+    "imageresizer.status.invalid" : {
+      "comment" : "Status word for a file that could not be read (skipped).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unreadable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u65e0\u6cd5\u8bfb\u53d6"
+          }
+        }
+      }
+    },
+    "imageresizer.status.nochange" : {
+      "comment" : "Status word for a file that already fits the target size.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already fits"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5df2\u7b26\u5408"
+          }
+        }
+      }
+    },
+    "imageresizer.status.unsupported" : {
+      "comment" : "Status word for an animated image (skipped).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animated \u2014 skipped"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u52a8\u56fe\uff0c\u5df2\u8df3\u8fc7"
+          }
+        }
+      }
+    },
+    "imageresizer.summary.message" : {
+      "comment" : "Inline result banner after apply/undo. %lld = resized count, %lld = skipped count, %lld = failed count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld resized, %lld skipped, %lld failed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6210\u529f %lld \u9879\uff0c\u8df3\u8fc7 %lld \u9879\uff0c\u5931\u8d25 %lld \u9879\u3002"
+          }
+        }
+      }
+    },
+    "imageresizer.target.label" : {
+      "comment" : "Label above the resize-target picker.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resize to"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u7f29\u653e\u76ee\u6807"
+          }
+        }
+      }
+    },
+    "imageresizer.undo" : {
+      "comment" : "Button that deletes the output files produced by the most recently applied batch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo Last Batch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u64a4\u9500\u4e0a\u4e00\u6279"
+          }
+        }
+      }
+    },
     "module.awake.title" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1965,6 +2469,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取色器"
+          }
+        }
+      }
+    },
+    "window.image-resizer.title" : {
+      "comment" : "Title of the standalone ImageResizer window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image Resizer"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u56fe\u7247\u7f29\u653e"
           }
         }
       }
