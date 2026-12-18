@@ -2,11 +2,11 @@ import Foundation
 import Darwin
 import os
 
-/// 重命名计划器（设计 D2/D3）：纯逻辑 + 只读磁盘探测（fileExists/stat），
-/// 不写盘——apply/undo 在 Task 2 追加。
+/// 重命名计划器（设计 D2/D3）：plan = 纯逻辑 + 只读磁盘探测（fileExists/stat），
+/// 不写盘；apply/undo = 磁盘层（FileManager 移动，冲突跳过不覆盖，P8/P9）。
 public struct RenamePlanner: Sendable {
     /// 日志约定（沿 PowerOCR/Upscaler 先例）；plan 本身零日志——纯产出，
-    /// 日志留给 apply（T2）。
+    /// 日志留给 apply/undo 的失败项（A1：不伪造、不静默吞错）。
     private static let logger = Logger(subsystem: "com.exitcode139.handybar",
                                       category: "PowerRename")
 
@@ -93,5 +93,90 @@ public struct RenamePlanner: Sendable {
             guard let path else { return false }
             return stat(path, &buf) == 0
         }
+    }
+}
+
+/// 单项执行结果。source/target = 意图移动的两端（无论成败）。
+public struct RenameApplyOutcome: Equatable, Sendable {
+    public let sourceURL: URL
+    public let targetURL: URL
+    public let succeeded: Bool
+    public let failureReason: String?   // 错误描述；Logger 用，UI 只呈现计数
+}
+
+/// 一次成功批次的移动记录（撤销依据）。
+public struct RenameMove: Equatable, Sendable {
+    public let from: URL
+    public let to: URL
+    public init(from: URL, to: URL) {
+        self.from = from
+        self.to = to
+    }
+}
+
+public struct RenameBatch: Equatable, Sendable {
+    public let moves: [RenameMove]      // apply 成功项，按 items 顺序
+    public var isEmpty: Bool { moves.isEmpty }
+    public init(moves: [RenameMove]) {
+        self.moves = moves
+    }
+}
+
+extension RenamePlanner {
+    /// 执行 .ready 项（P8：内部过滤；非 ready 忽略）。部分失败不阻塞整批（逐项结果 +
+    /// Logger 诚实记录，A1）。返回 ready 项逐项结果 + 成功批次。
+    /// 不重新探测冲突——plan 之后的磁盘变化由 moveItem 失败如实暴露（测试 16 即此路径）。
+    @discardableResult
+    public func apply(_ items: [RenameItem]) -> (results: [RenameApplyOutcome], batch: RenameBatch) {
+        var results: [RenameApplyOutcome] = []
+        var moves: [RenameMove] = []
+        for item in items where item.status == .ready {
+            let target = item.oldURL.deletingLastPathComponent().appendingPathComponent(item.newName)
+            do {
+                try fileManager.moveItem(at: item.oldURL, to: target)
+                results.append(RenameApplyOutcome(sourceURL: item.oldURL, targetURL: target,
+                                                  succeeded: true, failureReason: nil))
+                moves.append(RenameMove(from: item.oldURL, to: target))
+            } catch {
+                let from = item.oldURL.lastPathComponent
+                let to = target.lastPathComponent
+                Self.logger.error("apply move failed: \(from, privacy: .public) → \(to, privacy: .public): \(String(describing: error), privacy: .public) (applyFailed)")
+                results.append(RenameApplyOutcome(sourceURL: item.oldURL, targetURL: target,
+                                                  succeeded: false,
+                                                  failureReason: error.localizedDescription))
+            }
+        }
+        return (results, RenameBatch(moves: moves))
+    }
+
+    /// 逆序撤销（P9）：move to→from；from 被占（fileExists 且非同一文件，P1 同判定）→
+    /// 跳过 + failed 结果（不伪造）。空批次 → [] 幂等。
+    @discardableResult
+    public func undo(_ batch: RenameBatch) -> [RenameApplyOutcome] {
+        var outcomes: [RenameApplyOutcome] = []
+        for move in batch.moves.reversed() {
+            // 旧路径被占且非同一文件（case-only 撤销时 to/from 同 inode → 不拦）→ 跳过
+            if fileManager.fileExists(atPath: move.from.path), !Self.isSameFile(move.to, move.from) {
+                let occupied = move.from.lastPathComponent
+                Self.logger.error("undo skipped: \(occupied, privacy: .public) occupied by another file (undoSkipped)")
+                outcomes.append(RenameApplyOutcome(sourceURL: move.to, targetURL: move.from,
+                                                   succeeded: false,
+                                                   failureReason: "target path already exists"))
+            } else {
+                do {
+                    try fileManager.moveItem(at: move.to, to: move.from)
+                    outcomes.append(RenameApplyOutcome(sourceURL: move.to, targetURL: move.from,
+                                                       succeeded: true, failureReason: nil))
+                } catch {
+                    let from = move.to.lastPathComponent
+                    let to = move.from.lastPathComponent
+                    Self.logger.error("undo move failed: \(from, privacy: .public) → \(to, privacy: .public): \(String(describing: error), privacy: .public) (undoFailed)")
+                    outcomes.append(RenameApplyOutcome(sourceURL: move.to, targetURL: move.from,
+                                                       succeeded: false,
+                                                       failureReason: error.localizedDescription))
+                }
+            }
+        }
+        return outcomes
     }
 }

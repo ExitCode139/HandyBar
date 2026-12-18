@@ -178,4 +178,136 @@ final class RenamePlannerTests: XCTestCase {
         let conflict = planner.plan(files: [file], rule: RenameRule(find: "a", replace: "b"))
         XCTAssertEqual(conflict.first?.status, .conflict)
     }
+
+    // ===== T2：apply / undo（磁盘层）=====
+
+    // 15. apply 全成功：磁盘新名存在/旧名消失，batch.moves 逐项正确（items 顺序）
+    func test_apply_all_success_moves_batch_correct() {
+        let a = makeFile("a1.txt")
+        let b = makeFile("a2.txt")
+        let z1 = tempDir.appendingPathComponent("z1.txt")
+        let z2 = tempDir.appendingPathComponent("z2.txt")
+        let items = planner.plan(files: [a, b], rule: RenameRule(find: "a", replace: "z"))
+        let (results, batch) = planner.apply(items)
+        XCTAssertEqual(results.count, 2)
+        XCTAssertTrue(results.allSatisfy(\.succeeded))
+        XCTAssertNil(results.first?.failureReason)
+        // 磁盘：新名存在、旧名消失
+        XCTAssertTrue(FileManager.default.fileExists(atPath: z1.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: z2.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: a.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: b.path))
+        // batch：成功项按 items 顺序记录移动两端
+        XCTAssertEqual(batch.moves, [RenameMove(from: a, to: z1),
+                                     RenameMove(from: b, to: z2)])
+        XCTAssertFalse(batch.isEmpty)
+    }
+
+    // 16. apply 部分失败不阻塞整批：target 预建成目录 → moveItem 文件→目录失败；
+    //     其余照常移动，失败项 succeeded == false 且 failureReason 非 nil（A1 诚实）
+    func test_apply_partial_failure_does_not_block() {
+        let a = makeFile("aa.txt")
+        let b = makeFile("ab.txt")
+        let items = planner.plan(files: [a, b], rule: RenameRule(find: "a", replace: "z"))
+        XCTAssertEqual(items.map(\.status), [.ready, .ready])
+        // plan 之后把第二项的 target 预建成目录（fileExists 对目录为 true，
+        // moveItem 文件→已存在目录失败——正是制造失败的手段）
+        let blocked = tempDir.appendingPathComponent("zb.txt", isDirectory: true)
+        try! FileManager.default.createDirectory(at: blocked, withIntermediateDirectories: false)
+
+        let (results, batch) = planner.apply(items)
+        XCTAssertEqual(results.count, 2)
+        XCTAssertTrue(results[0].succeeded)                       // zz.txt 成功
+        XCTAssertNil(results[0].failureReason)
+        XCTAssertFalse(results[1].succeeded)                      // zb.txt 失败
+        XCTAssertNotNil(results[1].failureReason)
+        XCTAssertEqual(results[1].sourceURL, b)                  // 意图两端仍如实记录
+        XCTAssertEqual(results[1].targetURL, blocked)
+        // 批次只含成功项；失败项源文件留在原处
+        XCTAssertEqual(batch.moves, [RenameMove(from: a, to: tempDir.appendingPathComponent("zz.txt"))])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))
+    }
+
+    // 17. apply 只动 .ready 项：混入 noChange/invalid/ruleError/conflict → 全部忽略
+    func test_apply_ignores_non_ready_items() {
+        let readyFile = makeFile("a.txt")
+        let noChangeFile = makeFile("c.txt")
+        let invalidFile = makeFile("x.txt")
+        let ruleErrorFile = makeFile("y.txt")
+        let conflictFile = makeFile("p.txt")
+        let conflictTarget = makeFile("q.txt")
+        var mixed: [RenameItem] = []
+        mixed += planner.plan(files: [readyFile, noChangeFile], rule: RenameRule(find: "a", replace: "b"))
+        mixed += planner.plan(files: [invalidFile], rule: RenameRule(find: "x", replace: "p/q"))
+        mixed += planner.plan(files: [ruleErrorFile], rule: RenameRule(find: "(", replace: "z", useRegex: true))
+        mixed += planner.plan(files: [conflictFile, conflictTarget], rule: RenameRule(find: "p", replace: "q"))
+        XCTAssertEqual(mixed.map(\.status), [.ready, .noChange, .invalid, .ruleError,
+                                             .conflict, .noChange])
+
+        let (results, batch) = planner.apply(mixed)
+        XCTAssertEqual(results.count, 1)                         // 只有 ready 项有结果
+        XCTAssertTrue(results.first?.succeeded == true)
+        XCTAssertEqual(batch.moves, [RenameMove(from: readyFile,
+                                                to: tempDir.appendingPathComponent("b.txt"))])
+        // 磁盘：仅 ready 项移动，其余原封不动
+        XCTAssertTrue(FileManager.default.fileExists(atPath: tempDir.appendingPathComponent("b.txt").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: readyFile.path))
+        for f in [noChangeFile, invalidFile, ruleErrorFile, conflictFile, conflictTarget] {
+            XCTAssertTrue(FileManager.default.fileExists(atPath: f.path), "untouched: \(f.path)")
+        }
+    }
+
+    // 18. undo 往返：apply 后 undo → 磁盘回到原名（逆序撤销，P9）
+    func test_undo_roundtrip_restores_names() {
+        let a = makeFile("a1.txt")
+        let b = makeFile("a2.txt")
+        let z1 = tempDir.appendingPathComponent("z1.txt")
+        let z2 = tempDir.appendingPathComponent("z2.txt")
+        let items = planner.plan(files: [a, b], rule: RenameRule(find: "a", replace: "z"))
+        let (_, batch) = planner.apply(items)
+        let outcomes = planner.undo(batch)
+        XCTAssertEqual(outcomes.count, 2)
+        XCTAssertTrue(outcomes.allSatisfy(\.succeeded))
+        XCTAssertTrue(outcomes.allSatisfy { $0.failureReason == nil })
+        // 磁盘回到原名，新名消失
+        XCTAssertTrue(FileManager.default.fileExists(atPath: a.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: z1.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: z2.path))
+    }
+
+    // 19. undo 旧路径被占：跳过 + failed 结果（不伪造成功，A1）；其余照常回退
+    func test_undo_skips_when_old_path_occupied() {
+        let a = makeFile("a1.txt")
+        let b = makeFile("a2.txt")
+        let z1 = tempDir.appendingPathComponent("z1.txt")
+        let z2 = tempDir.appendingPathComponent("z2.txt")
+        let items = planner.plan(files: [a, b], rule: RenameRule(find: "a", replace: "z"))
+        let (_, batch) = planner.apply(items)
+        // apply 后在 a1.txt 旧路径放一个不同的文件占用它
+        _ = makeFile("a1.txt")
+
+        let outcomes = planner.undo(batch)
+        XCTAssertEqual(outcomes.count, 2)
+        let failed = outcomes.filter { !$0.succeeded }
+        let succeeded = outcomes.filter { $0.succeeded }
+        XCTAssertEqual(succeeded.count, 1)
+        XCTAssertEqual(failed.count, 1)
+        XCTAssertEqual(failed.first?.sourceURL, z1)              // 被占项：source = 新名端
+        XCTAssertEqual(failed.first?.targetURL, a)               // target = 旧名端
+        XCTAssertNotNil(failed.first?.failureReason)
+        // 磁盘：被占项留在新名；占用文件仍在；成功项回到原名
+        XCTAssertTrue(FileManager.default.fileExists(atPath: a.path))   // 占用者
+        XCTAssertTrue(FileManager.default.fileExists(atPath: z1.path))  // 被占项未动
+        XCTAssertFalse(FileManager.default.fileExists(atPath: z2.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))   // 成功回退
+    }
+
+    // 20. undo 空批次 → [] 幂等，零磁盘动作
+    func test_undo_empty_batch_is_noop() {
+        let outcomes = planner.undo(RenameBatch(moves: []))
+        XCTAssertEqual(outcomes, [])
+        let contents = try! FileManager.default.contentsOfDirectory(atPath: tempDir.path)
+        XCTAssertEqual(contents, [])                             // tempDir 仍为空
+    }
 }
