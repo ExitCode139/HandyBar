@@ -707,6 +707,348 @@
         }
       }
     },
+    "powerrename.add.files" : {
+      "comment" : "Button that opens a panel to choose files to rename.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Files…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加文件…"
+          }
+        }
+      }
+    },
+    "powerrename.add.folder" : {
+      "comment" : "Button that opens a panel to choose a folder; its top-level files are added.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Folder…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择文件夹…"
+          }
+        }
+      }
+    },
+    "powerrename.apply" : {
+      "comment" : "Primary action button; also used as the confirm button in the apply dialog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply Renames"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用重命名"
+          }
+        }
+      }
+    },
+    "powerrename.confirm.message" : {
+      "comment" : "Confirmation dialog body. First %lld is the number of items that will be renamed; second %lld is the number of items that will be skipped.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld item(s) will be renamed, %lld will be skipped."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将重命名 %lld 项，跳过 %lld 项。"
+          }
+        }
+      }
+    },
+    "powerrename.confirm.title" : {
+      "comment" : "Title of the apply-confirmation dialog.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apply renames?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用重命名？"
+          }
+        }
+      }
+    },
+    "powerrename.drop.hint" : {
+      "comment" : "Hint next to the Add buttons: files or folders can be dropped onto the window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop files or folders here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把文件或文件夹拖到这里"
+          }
+        }
+      }
+    },
+    "powerrename.empty" : {
+      "comment" : "Empty-state hint in the preview area when no files have been added.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No files yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂无文件"
+          }
+        }
+      }
+    },
+    "powerrename.find.label" : {
+      "comment" : "Prompt for the text (or regex) to find in file names.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找"
+          }
+        }
+      }
+    },
+    "powerrename.preview.header" : {
+      "comment" : "Header above the old-name → new-name preview list.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预览"
+          }
+        }
+      }
+    },
+    "powerrename.regex.hint" : {
+      "comment" : "Hint shown under the regex toggle: $1 capture references are supported.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regex mode supports $1 capture references."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正则模式支持 $1 捕获引用。"
+          }
+        }
+      }
+    },
+    "powerrename.regex.label" : {
+      "comment" : "Toggle that switches find/replace into regular-expression mode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regular expression"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正则表达式"
+          }
+        }
+      }
+    },
+    "powerrename.replace.label" : {
+      "comment" : "Prompt for the replacement text (or regex template).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace with"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换为"
+          }
+        }
+      }
+    },
+    "powerrename.rule.empty" : {
+      "comment" : "Hint shown while the find text is empty (renaming is disabled).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter text to find to start."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入要查找的文本以开始。"
+          }
+        }
+      }
+    },
+    "powerrename.status.conflict" : {
+      "comment" : "Status word for a file whose target name already exists (it will be skipped).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conflict"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冲突"
+          }
+        }
+      }
+    },
+    "powerrename.status.invalid" : {
+      "comment" : "Status word for a file whose new name is invalid (empty or contains '/').",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非法名称"
+          }
+        }
+      }
+    },
+    "powerrename.status.nochange" : {
+      "comment" : "Status word for a file whose new name equals its current name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无变化"
+          }
+        }
+      }
+    },
+    "powerrename.status.ruleerror" : {
+      "comment" : "Status word for rows affected by a regular-expression syntax error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bad regex"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正则错误"
+          }
+        }
+      }
+    },
+    "powerrename.summary.message" : {
+      "comment" : "Inline result banner after apply/undo. %lld = renamed count, %lld = skipped count, %lld = failed count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld renamed, %lld skipped, %lld failed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "成功 %lld 项，跳过 %lld 项，失败 %lld 项。"
+          }
+        }
+      }
+    },
+    "powerrename.undo" : {
+      "comment" : "Button that reverts the most recently applied rename batch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo Last Batch"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "撤销上一批"
+          }
+        }
+      }
+    },
     "settings.about.license" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1641,6 +1983,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字识别"
+          }
+        }
+      }
+    },
+    "window.power-rename.title" : {
+      "comment" : "Title of the standalone PowerRename window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PowerRename"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "批量重命名"
           }
         }
       }

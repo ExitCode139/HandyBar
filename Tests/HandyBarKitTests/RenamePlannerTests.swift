@@ -310,4 +310,14 @@ final class RenamePlannerTests: XCTestCase {
         let contents = try! FileManager.default.contentsOfDirectory(atPath: tempDir.path)
         XCTAssertEqual(contents, [])                             // tempDir 仍为空
     }
+
+    // 21. 字面模式区分大小写（授权追加：T1 parked minor ①，controller 裁决）：
+    //     find "AA" 对 basename "aa.txt" 不命中 → noChange——若未来误加
+    //     .caseInsensitive，此测试红（回归守卫）。
+    func test_literal_is_case_sensitive() {
+        let file = makeFile("aa.txt")
+        let items = planner.plan(files: [file], rule: RenameRule(find: "AA", replace: "X"))
+        XCTAssertEqual(items.first?.status, .noChange)
+        XCTAssertEqual(items.first?.newName, "aa.txt")
+    }
 }

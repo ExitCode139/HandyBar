@@ -96,6 +96,7 @@ struct HandyBarPanelView: View {
         "awake": "awake",
         "color-picker": "color-picker",
         "power-ocr": "power-ocr",
+        "power-rename": "power-rename",
     ]
 
     /// Tap action for available module rows: open the module's window and

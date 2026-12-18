@@ -17,6 +17,9 @@ struct HandyBarApp: App {
     @StateObject private var colorPickerSession: ColorPickerSession
     @StateObject private var ocrController: OCRPickerController
     @StateObject private var ocrSession: PowerOCRSession
+    // PowerRename 控制器（地基⑦）：app 生命周期——文件列表/撤销槽为内存态，
+    // 关窗不清空（无持久化；语义沿 awake「关窗不断言/不影响状态」边界）。
+    @StateObject private var powerRename = PowerRenameController()
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -127,6 +130,16 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 360, height: 480)
 
+        // The standalone PowerRename window（地基⑦ 设计 D1）：批量重命名主
+        // 窗口——规则区/文件入口/预览表/应用确认/汇总/撤销全在窗口内
+        // （P12/P13）。控制器经 environmentObject 注入（视图消费）；720×540
+        // 为设计 D1 提议定稿（P16）。
+        Window(LocalizedStringKey("window.power-rename.title"), id: "power-rename") {
+            PowerRenameWindow()
+                .environmentObject(powerRename)
+        }
+        .defaultSize(width: 720, height: 540)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -158,9 +171,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// Menu bar label + launch hooks: with `HANDBAR_OPEN_UPSCALER=1` the upscaler
 /// window opens (and activates) at launch, `HANDBAR_OPEN_AWAKE=1` does the
 /// same for the awake window, `HANDBAR_OPEN_COLORPICKER=1` for the
-/// color-picker palette window, and `HANDBAR_OPEN_POWEROCR=1` for the
-/// PowerOCR text-history window — for UI tests and direct dev access, bypassing
-/// the "XCUITest can't click the menu bar icon" limitation. The hooks are
+/// color-picker palette window, `HANDBAR_OPEN_POWEROCR=1` for the PowerOCR
+/// text-history window, and `HANDBAR_OPEN_POWERRENAME=1` for the PowerRename
+/// window — for UI tests and direct dev access, bypassing the "XCUITest can't
+/// click the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
 /// menu bar icon is shown (the label is what hosts it); that's the default
 /// setting.
@@ -201,6 +215,11 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_POWEROCR"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_POWEROCR=1 — opening the power-ocr window at launch")
                 openWindow(id: "power-ocr")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            if environment["HANDBAR_OPEN_POWERRENAME"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_POWERRENAME=1 — opening the power-rename window at launch")
+                openWindow(id: "power-rename")
                 NSApp.activate(ignoringOtherApps: true)
             }
         }

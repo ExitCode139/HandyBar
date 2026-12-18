@@ -18,9 +18,13 @@ final class ModuleRegistryTests: XCTestCase {
         let o = ModuleRegistry(modules: BuiltInModules.all).module(id: "power-ocr")
         XCTAssertEqual(o?.availability, .available); XCTAssertEqual(o?.roadmapPhase, 2)
     }
+    func test_powerrename_is_available_phase2() {
+        let r = ModuleRegistry(modules: BuiltInModules.all).module(id: "power-rename")
+        XCTAssertEqual(r?.availability, .available); XCTAssertEqual(r?.roadmapPhase, 2)
+    }
     func test_planned_modules_marked() {
         let reg = ModuleRegistry(modules: BuiltInModules.all)
-        for id in ["power-rename", "image-resizer", "light-switch"] {
+        for id in ["image-resizer", "light-switch"] {
             XCTAssertEqual(reg.module(id: id)?.availability, .planned, id)
             XCTAssertGreaterThanOrEqual(reg.module(id: id)?.roadmapPhase ?? 0, 2)
         }

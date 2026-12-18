@@ -188,6 +188,33 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "power-ocr window title missing")
     }
 
+    // MARK: - PowerRename window launch hook（地基⑦ Task 5）
+
+    /// `HANDBAR_OPEN_POWERRENAME=1` opens the standalone PowerRename window at
+    /// launch（与 HANDBAR_OPEN_POWEROCR 对称；XCUITest 无法点菜单栏图标的既知
+    /// 限制，钩子绕过该限制；执行环境同既有 UI 套件——owner GUI 会话人工验收，
+    /// 只写不跑）。
+    func test_launch_hook_opens_powerrename_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_POWERRENAME"] = "1"
+        app.launch()
+
+        // Signature element: the preview area's empty-state hint. The file
+        // list is in-memory only (no persistence), so a fresh launch always
+        // shows the empty state — no non-empty fallback needed.
+        let empty = app.staticTexts["No files yet."]
+        let emptyZh = app.staticTexts["暂无文件"]
+        XCTAssertTrue(waitAnyExistence(of: [empty, emptyZh], timeout: 15),
+                      "power-rename window did not open via HANDBAR_OPEN_POWERRENAME=1")
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'PowerRename' OR title == '批量重命名'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "power-rename window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because
