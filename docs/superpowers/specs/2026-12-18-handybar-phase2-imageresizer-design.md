@@ -204,6 +204,20 @@ owner GUI 人工验收（拖拽/选夹/预览/确认/应用/撤销/冲突报告/
   后可再缩放）。
 - 受保护目录（Desktop/Documents/Downloads）首次访问可能弹系统 TCC 提示——
   正常 macOS 行为，非本模块缺陷。
+- **plan→apply 窄竞态（TOCTOU）**：计划之后、应用落盘前，输出路径若被外部创建，
+  Finalize 覆盖而非重探测冲突——设计接受的不重探测语义（plan 期 conflict 检查为
+  磁盘快照，见 ResizePlanner 注释留档）；落盘失败如实暴露。终审收口记录（裁决⑧）。
+- **ready 行无显式状态词**：本地化键表无 ready 键；ready 行以「原W×H → 目标W×H」
+  尺寸字符串 + 默认行色承载可应用语义（PowerToys 同类 UI 亦无，低敏）。
+  终审收口记录（裁决⑪）。
+- **跨模块复用键无编译期保护**：确认对话框 Cancel 与行尾删除 a11y label 复用
+  `upscaler.action.cancel` / `upscaler.action.remove`；键若改名，UI 静默回落裸键串
+  （不崩溃）。沿 PowerRename §7 同条，两模块共享。终审收口记录（裁决②⑩）。
+- **批内输出名碰撞边缘**：同目录同词干不同扩展名的两个源（如 photo.jpg + photo.png）
+  在显式选择输出格式（jpeg/png 归一）时映射同一 outputURL；plan 期 conflict 检查
+  看不到批内兄弟项 → 双 ready → 应用顺序覆盖，汇总计 2 成功而磁盘 1 文件；撤销
+  第二次如实报 not found。**无数据丢失（源完好）、输入面窄（需显式格式覆盖）**；
+  批内 outputURL 去重（第二项 → conflict）为未来候选。终审新发现，收口记录（裁决⑫）。
 
 ## 8. Approaches（讨论记录）
 
