@@ -254,8 +254,10 @@ public struct ResizeBatch: Equatable, Sendable {
 
 extension ResizePlanner {
     /// 执行 .ready 项（P9 内部过滤）。部分失败不阻塞整批（逐项结果 + Logger 诚实记录，A1）。
+    /// spec 由调用方传入（T3 控制器 @Published spec）——必选参数不设默认值：
+    /// 静默默认会在调用方遗漏时以错误格式/质量落盘，违反 A1 诚实（2026-12-18 裁决⑥）。
     @discardableResult
-    public func apply(_ items: [ResizeItem]) -> (results: [ResizeApplyOutcome], batch: ResizeBatch)
+    public func apply(_ items: [ResizeItem], spec: ResizeSpec) -> (results: [ResizeApplyOutcome], batch: ResizeBatch)
 
     /// 逆序撤销（P10）：删除生成的文件；不存在 → failed 结果如实（不伪造）。空批次 → [] 幂等。
     @discardableResult
@@ -344,7 +346,8 @@ public final class ImageResizerController: ObservableObject {
     /// 剔除行（P15）：按 files 索引移除；items 自动重算；summary 置 nil（陈旧）。
     public func removeFiles(at offsets: IndexSet)
 
-    /// 应用（P9/P11）：UI 确认后调用（P13）。apply → **files 不变**（源完好）→
+    /// 应用（P9/P11）：UI 确认后调用（P13）。内部调 `planner.apply(items, spec: spec)`
+    /// （T2 签名修订⑥：spec 必选参数）。apply → **files 不变**（源完好）→
     /// summary 计数（resized = ready∧成功、skipped = items.count − readyCount、
     /// failed = readyCount − resized）→ lastBatch 置新批 + lastBatchUndone = false。
     /// 无 ready 项 → 立即 return（不动 summary/lastBatch；UI 已禁用，防御性）。
