@@ -72,7 +72,9 @@ struct RenameRule { var find: String; var replace: String; var useRegex: Bool }
   正则模式替换串走**模板语义**（`$1` 捕获引用，`string(byReplacingMatches:withTemplate:)`
   自然实现——主代理裁决，builder check Q2：行业惯例（PowerToys/sed/.NET 同构）；
   字面 `$` 的重解释透明性由实时预览表保证，A1 不受损；UI 附一行 `$1` 提示文案）。
-- `find` 为空 → 规则未定义：预览空表 + 应用禁用 + 提示文案（不当错误行）。
+- `find` 为空 → 规则未定义：全部文件按「无变化」列出（**修订 B，owner 裁决
+  2026-12-17 GUI 验收**——原「预览空表」与拖入即列的预期冲突；PowerToys 式，
+  拖入文件立即可见）+ 应用禁用 + 提示文案（不当错误行）。
 - 新名 == 旧名 → 状态「无变化」（应用时跳过，不计入失败）。
 
 ### D3 计划与应用（Kit，FileManager，零 AppKit）

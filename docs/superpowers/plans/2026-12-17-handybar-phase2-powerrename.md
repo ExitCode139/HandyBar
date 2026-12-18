@@ -54,7 +54,7 @@
 | P3 | 隐藏文件 | 入列（常规文件一视同仁） |
 | P4 | 目录枚举 | 仅顶层常规文件，不递归；`.app`/`.bundle` 等目录忽略 + Logger |
 | P5 | 状态优先级 | ruleError（整表）> invalid（空名或含 `/`）> noChange（精确相等）> conflict（磁盘/计划内） |
-| P6 | find 为空 | `plan` 返回 `[]`（规则未定义，非错误行）；UI 显示 `powerrename.rule.empty` 提示 + Apply 禁用 |
+| P6 | find 为空 | **修订 B（owner 裁决 2026-12-17 GUI 验收；原钉「返回 `[]`」）**：`plan` 全部文件按 `.noChange` 列出（newName 空，PowerToys 式「拖入即列」，非错误行）；UI 显示 `powerrename.rule.empty` 提示 + Apply 禁用 |
 | P7 | 计划内重名判定 | 按 **target 路径**（`targetURL.path`）判重，非仅 newName——不同目录同名不冲突 |
 | P8 | apply 输入 | 只处理 `.ready` 项（内部过滤）；返回 ready 项的逐项结果 + 成功 moves 批次 |
 | P9 | undo 顺序 | 逆序（LIFO）；批次槽仅最近一批，undo 后槽作废（`canUndo == false` 直至下次 apply） |
@@ -147,7 +147,7 @@ public struct RenamePlanner: Sendable {
 ```
 
 **plan 语义（照设计 + 钉值实现）**：
-1. `rule.find.isEmpty` → 返回 `[]`（P6）。
+1. `rule.find.isEmpty` → 全部文件按 `.noChange`（newName 空）列出（P6 修订 B，owner 裁决 2026-12-17；原「返回 `[]`」）。
 2. `rule.useRegex`：`NSRegularExpression(pattern: rule.find, options: [])` 构造抛错 →
    **所有**项 `.ruleError`、`newName = ""`（整表规则错误）。
 3. 逐项（按 files 顺序）：
@@ -173,7 +173,7 @@ public struct RenamePlanner: Sendable {
 3. `test_chinese_and_spaces_in_names`
 4. `test_regex_capture_template`（`(\w+)\.txt` → `$1-back.txt` 类捕获引用）
 5. `test_regex_syntax_error_marks_all_ruleerror`
-6. `test_empty_find_returns_empty_plan`（P6）
+6. `test_empty_find_lists_files_as_nochange`（P6 修订 B，原 `test_empty_find_returns_empty_plan`）
 7. `test_invalid_empty_newname`（find == 整个 basename、replace == ""）
 8. `test_invalid_newname_with_slash`
 9. `test_nochange_exact_equal`
@@ -307,7 +307,7 @@ public final class PowerRenameController: ObservableObject {
 1. `test_addfiles_filters_directories_to_toplevel_regular_files`（目录含 2 文件 + 1 子目录 + 模拟 `.app` 目录 → 只有 2 文件入列）
 2. `test_addfiles_dedupes`（同文件两次 → 单条；不同路径同 basename → 两条）
 3. `test_items_derive_from_rule`（加文件 + 字面规则 → items 状态 ready、newName 正确）
-4. `test_empty_find_yields_empty_items`（P6）
+4. `test_empty_find_lists_files_as_nochange`（P6 修订 B，原 `test_empty_find_yields_empty_items`）
 5. `test_applyready_updates_files_and_summary`（磁盘断言新名存在；files 换新 URL；summary 计数正确；canUndo true）
 6. `test_applyready_counts_skipped`（混入 noChange/conflict → skipped 计数）
 7. `test_undo_restores_files_and_consumes_slot`（undo 后 files 回旧 URL；canUndo false；再调 undoLastBatch no-op）
