@@ -3,7 +3,7 @@ import HandyBarKit
 
 /// RenamePlanner 计划层测试（T1 brief，14 条）：
 /// 字面全量替换 / 无匹配 noChange / 中文空格 / 正则模板捕获（$1，Q2 裁决）/
-/// 正则语法错误整表 ruleError / find 空返回空表（P6）/ 空名 invalid / 含斜杠 invalid /
+/// 正则语法错误整表 ruleError / find 空全部按 noChange 列出（P6 修订 B）/ 空名 invalid / 含斜杠 invalid /
 /// 精确相等 noChange / 磁盘冲突 / 计划内重名先 ready 后 conflict（P7）/
 /// 不同目录同名双 ready（P7 反例）/ case-only 重命名 ready（P1 同 inode 自碰撞排除）/
 /// 仅 basename 变化、路径不变。
@@ -90,12 +90,16 @@ final class RenamePlannerTests: XCTestCase {
         XCTAssertTrue(items.allSatisfy { $0.status == .ruleError && $0.newName == "" })
     }
 
-    // 6. P6：find 为空 → 空计划（字面与正则两模式均返回 []）
-    func test_empty_find_returns_empty_plan() {
-        let file = makeFile("a.txt")
-        XCTAssertEqual(planner.plan(files: [file], rule: RenameRule(find: "", replace: "X")), [])
-        XCTAssertEqual(planner.plan(files: [file],
-                                    rule: RenameRule(find: "", replace: "X", useRegex: true)), [])
+    // 6. P6（owner 裁决 2026-12-17 修订 B）：find 为空 → 全部文件按 noChange 列出
+    //    （newName 空；字面与正则两模式同语义）
+    func test_empty_find_lists_files_as_nochange() {
+        let a = makeFile("a.txt")
+        let b = makeFile("b.txt")
+        let expected = [RenameItem(oldURL: a, newName: "", status: .noChange),
+                        RenameItem(oldURL: b, newName: "", status: .noChange)]
+        XCTAssertEqual(planner.plan(files: [a, b], rule: RenameRule(find: "", replace: "X")), expected)
+        XCTAssertEqual(planner.plan(files: [a, b],
+                                    rule: RenameRule(find: "", replace: "X", useRegex: true)), expected)
     }
 
     // 7. P5：find == 整个 basename 且 replace == "" → 空名 → invalid

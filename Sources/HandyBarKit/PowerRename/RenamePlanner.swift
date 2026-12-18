@@ -18,8 +18,12 @@ public struct RenamePlanner: Sendable {
 
     /// 逐项计划（设计 D2/D3 + 钉值 P5/P6/P7）。纯逻辑 + 只读磁盘探测（fileExists/stat）。
     public func plan(files: [URL], rule: RenameRule) -> [RenameItem] {
-        // P6：find 为空 → 空计划（规则未定义，非错误行）
-        guard !rule.find.isEmpty else { return [] }
+        // P6（owner 裁决 2026-12-17 修订 B）：find 为空 → 规则未定义，全部文件按
+        // noChange 列出（newName 空 → 预览行省略箭头段，只显旧名 + 「无变化」；
+        // PowerToys 式「拖入即列」，字面/正则两模式同语义）
+        guard !rule.find.isEmpty else {
+            return files.map { RenameItem(oldURL: $0, newName: "", status: .noChange) }
+        }
 
         // 正则构造失败 → 整表 ruleError（P5：ruleError 优先级最高）
         var regex: NSRegularExpression?

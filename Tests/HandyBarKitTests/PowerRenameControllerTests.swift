@@ -3,7 +3,7 @@ import HandyBarKit
 
 /// PowerRenameController 状态机测试（T3 brief，10 条）：
 /// addFiles 目录过滤（顶层常规文件/不递归/.app 忽略）/ 去重（P2）/ items 随规则
-/// 重算（P11）/ find 空返回空表（P6）/ applyReady 列表跟随磁盘现实（P10）+ summary
+/// 重算（P11）/ find 空全部按 noChange 列出（P6 修订 B）/ applyReady 列表跟随磁盘现实（P10）+ summary
 /// 计数（P13）/ skipped 计数 / undo 回退 + 槽作废（P9）/ 二次 apply 替换撤销槽 /
 /// removeFiles 剔行清 summary（P14）/ 无 ready 项 no-op。
 /// 全部 fixture 用临时目录（setUp 建、tearDown 删），沿 RenamePlannerTests 先例；
@@ -80,11 +80,12 @@ final class PowerRenameControllerTests: XCTestCase {
     }
 
     // 3. items 随规则重算（P11 计算属性）：加文件 + 字面规则 → ready + newName 正确；
-    //    规则未设（find 空）时 items 为空
+    //    规则未设（find 空）时 items = 全部文件按 noChange 列出（P6 修订 B）
     func test_items_derive_from_rule() {
         let a = makeFile("report.txt")
         controller.addFiles([a])
-        XCTAssertEqual(controller.items, [])       // find 空 → 空计划（P6）
+        XCTAssertEqual(controller.items,
+                       [RenameItem(oldURL: a.standardizedFileURL, newName: "", status: .noChange)])  // find 空 → noChange 列出（P6 修订 B）
 
         controller.rule = RenameRule(find: "report", replace: "draft")
         let items = controller.items
@@ -94,13 +95,19 @@ final class PowerRenameControllerTests: XCTestCase {
         XCTAssertEqual(items.first?.oldURL, a.standardizedFileURL)
     }
 
-    // 4. P6：find 为空（replace 任意）→ items 恒为空表
-    func test_empty_find_yields_empty_items() {
+    // 4. P6（owner 裁决 2026-12-17 修订 B）：find 为空 → items 全部文件按
+    //    noChange 列出（newName 空；规则替换词变化不改变列出语义）
+    func test_empty_find_lists_files_as_nochange() {
         let a = makeFile("a.txt")
         controller.addFiles([a])
-        XCTAssertEqual(controller.items, [])
+        var items = controller.items
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.status, .noChange)
+        XCTAssertEqual(items.first?.newName, "")
         controller.rule = RenameRule(find: "", replace: "z")
-        XCTAssertEqual(controller.items, [])
+        items = controller.items
+        XCTAssertEqual(items.count, 1)
+        XCTAssertEqual(items.first?.status, .noChange)
     }
 
     // 5. applyReady happy path（P8/P10/P13）：磁盘新名存在/旧名消失；files 换新 URL
