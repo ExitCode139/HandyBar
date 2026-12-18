@@ -262,4 +262,226 @@ final class ResizePlannerTests: XCTestCase {
         XCTAssertEqual(items.first?.targetSize?.width, 1280)
         XCTAssertEqual(items.first?.targetSize?.height, 639)
     }
+
+    // ===== apply/undo 读回 helper（Task 2 新建）=====
+
+    /// 读回图片像素尺寸（apply 输出断言用）
+    private func pixelSize(of url: URL) -> CGSize? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int, w > 0,
+              let h = props[kCGImagePropertyPixelHeight] as? Int, h > 0 else {
+            return nil
+        }
+        return CGSize(width: w, height: h)
+    }
+
+    /// 读回文件类型标识（CGImageSourceGetType）
+    private func imageType(of url: URL) -> String? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceGetType(source) as String?
+    }
+
+    /// 输出是否可解码（像素可读断言用）
+    private func canDecode(_ url: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return false }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil) != nil
+    }
+
+    /// 磁盘文件大小（字节）；读取失败返回 0
+    private func fileSize(of url: URL) -> Int {
+        (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int) ?? 0
+    }
+
+    // ===== apply/undo 测试（9 条，Task 2）=====
+
+    // 15. 12MP 大图子采样路径（Review Focus 4）：4000×3000 JPEG → medium → apply →
+    //     输出存在 + 像素尺寸 960×720（读回）+ batch.outputs == [ready 项 outputURL]
+    func test_apply_large_image_success() {
+        let file = makeImage(width: 4000, height: 3000, format: .jpeg)
+        let spec = ResizeSpec(target: .preset(.medium))
+        let items = planner.plan(files: [file], spec: spec)
+        XCTAssertEqual(items.first?.status, .ready)
+
+        let (results, batch) = planner.apply(items, spec: spec)
+        XCTAssertEqual(results.count, 1)
+        XCTAssertTrue(results.first?.succeeded == true)
+        XCTAssertNil(results.first?.failureReason)
+        guard let output = batch.outputs.first else { return XCTFail("no successful output") }
+        XCTAssertEqual(output, items[0].outputURL)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: output.path))
+        XCTAssertEqual(pixelSize(of: output), CGSize(width: 960, height: 720))
+    }
+
+    // 16. 格式转换（Review Focus 5）：JPEG 源 → jpeg spec → 输出类型 == jpeg；
+    //     JPEG 源 → png spec → 输出 png + 可解码 + 尺寸正确（png 绝不设质量键路径）
+    func test_apply_converts_format_and_png_is_lossless() {
+        let jpeg = makeImage(width: 2000, height: 1500, format: .jpeg)
+
+        // jpeg spec → 输出类型 jpeg
+        let jpegSpec = ResizeSpec(target: .preset(.medium), format: .jpeg)
+        let (resJ, batchJ) = planner.apply(planner.plan(files: [jpeg], spec: jpegSpec), spec: jpegSpec)
+        XCTAssertTrue(resJ.first?.succeeded == true)
+        guard let jpegOut = batchJ.outputs.first else { return XCTFail("jpeg output missing") }
+        XCTAssertEqual(imageType(of: jpegOut), UTType.jpeg.identifier)
+
+        // png spec → 输出 png（与 jpeg 输出异名，无冲突）；像素可读 + 尺寸正确
+        let pngSpec = ResizeSpec(target: .preset(.medium), format: .png)
+        let (resP, batchP) = planner.apply(planner.plan(files: [jpeg], spec: pngSpec), spec: pngSpec)
+        XCTAssertTrue(resP.first?.succeeded == true)
+        guard let pngOut = batchP.outputs.first else { return XCTFail("png output missing") }
+        XCTAssertEqual(imageType(of: pngOut), UTType.png.identifier)
+        XCTAssertEqual(pixelSize(of: pngOut), CGSize(width: 960, height: 720))
+        XCTAssertTrue(canDecode(pngOut), "png output not decodable")
+    }
+
+    // 17. 方向烘入（D5/WithTransform，Review Focus 1）：orientation 6 fixture
+    //     （raw 4000×3000）→ medium → 输出 540×720（有效尺寸目标，证明烘入 + 精确
+    //     绘制）+ 输出 orientation 属性缺失或 == 1
+    func test_apply_bakes_orientation() {
+        let file = makeImage(width: 4000, height: 3000, format: .jpeg, orientation: 6)
+        XCTAssertEqual(fixtureOrientation(file), 6, "orientation fixture write failed")
+        let spec = ResizeSpec(target: .preset(.medium))
+        let items = planner.plan(files: [file], spec: spec)
+        XCTAssertEqual(items.first?.targetSize, CGSize(width: 540, height: 720))
+
+        let (results, batch) = planner.apply(items, spec: spec)
+        XCTAssertTrue(results.first?.succeeded == true)
+        guard let output = batch.outputs.first else { return XCTFail("no successful output") }
+        XCTAssertEqual(pixelSize(of: output), CGSize(width: 540, height: 720))
+        let orientation = fixtureOrientation(output)
+        XCTAssertTrue(orientation == nil || orientation == 1,
+                      "output should carry no orientation (or 1), got \(String(describing: orientation))")
+    }
+
+    // 18. 质量方向性：同一合成渐变（makeGradient 确定性 → 两份字节同内容源）→
+    //     jpegQuality 0.2 vs 0.95 → size(0.2) < size(0.95)；若实测不稳定降级为
+    //     可读性断言（controller 授权，§9）
+    func test_apply_quality_directional() {
+        let low = makeImage(width: 2000, height: 1500, format: .jpeg)
+        let high = makeImage(width: 2000, height: 1500, format: .jpeg)
+        let specLow = ResizeSpec(target: .preset(.medium), format: .jpeg, jpegQuality: 0.2)
+        let specHigh = ResizeSpec(target: .preset(.medium), format: .jpeg, jpegQuality: 0.95)
+
+        let (_, batchLow) = planner.apply(planner.plan(files: [low], spec: specLow), spec: specLow)
+        let (_, batchHigh) = planner.apply(planner.plan(files: [high], spec: specHigh), spec: specHigh)
+        guard let lowOut = batchLow.outputs.first, let highOut = batchHigh.outputs.first else {
+            return XCTFail("outputs missing")
+        }
+        let sizeLow = fileSize(of: lowOut)
+        let sizeHigh = fileSize(of: highOut)
+        XCTAssertGreaterThan(sizeHigh, 0, "high-quality output empty")
+        XCTAssertLessThan(sizeLow, sizeHigh, "quality 0.2 output should be smaller than 0.95")
+    }
+
+    // 19. 部分失败不阻塞整批（A1，沿 PowerRename T2 #16 模式）：两个 .ready 项，
+    //     其一 outputURL 预建成目录 → destination 创建失败 → 该项 failed +
+    //     failureReason 非 nil，其余成功
+    func test_apply_partial_failure_does_not_block() {
+        let f1 = makeImage(width: 1000, height: 800, format: .jpeg)
+        let f2 = makeImage(width: 1000, height: 800, format: .jpeg)
+        let spec = ResizeSpec(target: .custom(width: 500, height: 500))
+        let items = planner.plan(files: [f1, f2], spec: spec)
+        XCTAssertEqual(items.map(\.status), [.ready, .ready])
+        // plan 之后把第二项 outputURL 预建成目录 → apply 时落盘如实失败
+        try! FileManager.default.createDirectory(at: items[1].outputURL, withIntermediateDirectories: false)
+
+        let (results, batch) = planner.apply(items, spec: spec)
+        XCTAssertEqual(results.count, 2)
+        XCTAssertTrue(results[0].succeeded)
+        XCTAssertNil(results[0].failureReason)
+        XCTAssertFalse(results[1].succeeded)
+        XCTAssertNotNil(results[1].failureReason)
+        XCTAssertEqual(batch.outputs, [items[0].outputURL])
+    }
+
+    // 20. 只动 .ready（P9）：混入 noChange/unsupported/conflict/invalid →
+    //     仅 ready 执行，非 ready 输出不在磁盘生成
+    func test_apply_ignores_non_ready_items() {
+        let ready = makeImage(width: 4000, height: 3000, format: .jpeg)
+        let noChange = makeImage(width: 100, height: 100, format: .jpeg)
+        let animated = makeImage(width: 800, height: 600, frames: 2)
+        let corrupt = makeFile("corrupt.jpg", contents: "this is definitely not a jpeg")
+        let conflictSrc = makeImage(width: 4000, height: 3000, format: .jpeg)
+        // 预建 conflict 项输出为空文件 → conflict（P5）
+        let conflictOutput = conflictSrc.deletingLastPathComponent()
+            .appendingPathComponent("\(conflictSrc.deletingPathExtension().lastPathComponent)-resized.jpg")
+        XCTAssertTrue(FileManager.default.createFile(atPath: conflictOutput.path, contents: Data()))
+
+        let spec = ResizeSpec(target: .preset(.medium))
+        let items = planner.plan(files: [ready, noChange, animated, corrupt, conflictSrc], spec: spec)
+        XCTAssertEqual(items.map(\.status), [.ready, .noChange, .unsupported, .invalid, .conflict])
+
+        let (results, batch) = planner.apply(items, spec: spec)
+        XCTAssertEqual(results.count, 1)
+        XCTAssertTrue(results.first?.succeeded == true)
+        XCTAssertEqual(batch.outputs.count, 1)
+        // 非 ready 项输出不在磁盘生成（noChange/unsupported/invalid）
+        for index in 1...3 {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: items[index].outputURL.path),
+                           "non-ready output should not exist: \(items[index].outputURL.lastPathComponent)")
+        }
+        // conflict 项输出 = 预建空文件 → apply 不得触碰（仍存在且 0 字节，不覆盖不删除）
+        XCTAssertTrue(FileManager.default.fileExists(atPath: items[4].outputURL.path),
+                      "conflict output must remain on disk")
+        XCTAssertEqual(fileSize(of: items[4].outputURL), 0,
+                       "conflict output must remain untouched")
+    }
+
+    // 21. undo 删除生成文件 + 源文件完好（fileExists 断言——与 rename undo 的本质区别）
+    func test_undo_deletes_outputs() {
+        let f1 = makeImage(width: 4000, height: 3000, format: .jpeg)
+        let f2 = makeImage(width: 2000, height: 1500, format: .jpeg)
+        let spec = ResizeSpec(target: .preset(.medium))
+        let items = planner.plan(files: [f1, f2], spec: spec)
+        XCTAssertEqual(items.map(\.status), [.ready, .ready])
+        let (_, batch) = planner.apply(items, spec: spec)
+        XCTAssertEqual(batch.outputs.count, 2)
+
+        let outcomes = planner.undo(batch)
+        XCTAssertEqual(outcomes.count, 2)
+        XCTAssertTrue(outcomes.allSatisfy { $0.succeeded })
+        for output in batch.outputs {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: output.path),
+                           "output should be deleted: \(output.lastPathComponent)")
+        }
+        // 源文件完好（P11：apply 后 files 不变）
+        XCTAssertTrue(FileManager.default.fileExists(atPath: f1.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: f2.path))
+    }
+
+    // 22. undo 对缺失输出如实报告（A1）：apply 2 项 → 磁盘删 1 个输出 → undo →
+    //     该项 failed（not found 如实）、另一项删除成功；逆序（P10）：
+    //     outcomes 顺序 = batch 逆序
+    func test_undo_missing_output_skipped() {
+        let f1 = makeImage(width: 4000, height: 3000, format: .jpeg)
+        let f2 = makeImage(width: 2000, height: 1500, format: .jpeg)
+        let spec = ResizeSpec(target: .preset(.medium))
+        let items = planner.plan(files: [f1, f2], spec: spec)
+        let (_, batch) = planner.apply(items, spec: spec)
+        XCTAssertEqual(batch.outputs.count, 2)
+        // 磁盘删第一个输出
+        XCTAssertNoThrow(try FileManager.default.removeItem(at: batch.outputs[0]))
+
+        let outcomes = planner.undo(batch)
+        XCTAssertEqual(outcomes.count, 2)
+        // 逆序：outcomes[0] ↔ outputs[1]（删除成功）、outcomes[1] ↔ outputs[0]（缺失 → failed）
+        XCTAssertTrue(outcomes[0].succeeded)
+        XCTAssertNil(outcomes[0].failureReason)
+        XCTAssertFalse(outcomes[1].succeeded)
+        XCTAssertNotNil(outcomes[1].failureReason)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: batch.outputs[1].path))
+    }
+
+    // 23. 空批次幂等（P10）：无 ready 项 → 空 batch → undo → []
+    func test_undo_empty_batch_is_noop() {
+        let small = makeImage(width: 100, height: 100, format: .jpeg)
+        let spec = ResizeSpec(target: .preset(.small))
+        let items = planner.plan(files: [small], spec: spec)
+        XCTAssertEqual(items.first?.status, .noChange)
+        let (_, batch) = planner.apply(items, spec: spec)
+        XCTAssertTrue(batch.isEmpty)
+        let outcomes = planner.undo(batch)
+        XCTAssertTrue(outcomes.isEmpty)
+    }
 }
