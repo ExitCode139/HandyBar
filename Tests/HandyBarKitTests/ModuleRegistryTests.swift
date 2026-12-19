@@ -30,8 +30,12 @@ final class ModuleRegistryTests: XCTestCase {
         let l = ModuleRegistry(modules: BuiltInModules.all).module(id: "light-switch")
         XCTAssertEqual(l?.availability, .available); XCTAssertEqual(l?.roadmapPhase, 2)
     }
+    func test_hosts_is_available_phase2() {
+        let h = ModuleRegistry(modules: BuiltInModules.all).module(id: "hosts")
+        XCTAssertEqual(h?.availability, .available); XCTAssertEqual(h?.roadmapPhase, 2)
+    }
     func test_no_planned_modules_remain() {
-        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Hosts 留后续轮入册）。
+        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 2 收官——8 模块全入册）。
         for module in BuiltInModules.all {
             XCTAssertEqual(module.availability, .available, module.id)
         }

@@ -27,6 +27,12 @@ struct HandyBarApp: App {
     // 影响（沿 Awake「关窗不断言」边界）；真实引擎 SystemAppearanceEngine
     // （N3 读键 / N4 写路径；J1 两态 UI，auto 仅状态行显示）。
     @StateObject private var lightSwitch = LightSwitchController(engine: SystemAppearanceEngine())
+    // Hosts 控制器（地基⑩）：app 生命周期——文档为内存态，关窗不清空（无
+    // 持久化；未保存内容随 app 退出丢弃——诚实语义）。真实引擎
+    // SystemHostsEngine（读写 /etc/hosts，保存/恢复经授权框）+
+    // HostsBackupStore（备份目录默认）。
+    @StateObject private var hosts = HostsController(engine: SystemHostsEngine(),
+                                                     backupStore: HostsBackupStore())
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -167,6 +173,16 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 320, height: 200)
 
+        // The standalone Hosts window（地基⑩ 设计 §6）：hosts 条目编辑主窗口
+        // ——共享表单 / dirty 徽标 + 保存 / 条目列表 / 状态行 / 备份区全在窗口
+        // 内。控制器经 environmentObject 注入（视图消费）；420×520（N9 钉值）。
+        // 关窗不清空内存文档（未保存内容随 app 退出丢弃——诚实语义，无持久化）。
+        Window(LocalizedStringKey("window.hosts.title"), id: "hosts") {
+            HostsWindowView()
+                .environmentObject(hosts)
+        }
+        .defaultSize(width: 420, height: 520)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -200,8 +216,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// same for the awake window, `HANDBAR_OPEN_COLORPICKER=1` for the
 /// color-picker palette window, `HANDBAR_OPEN_POWEROCR=1` for the PowerOCR
 /// text-history window, `HANDBAR_OPEN_POWERRENAME=1` for the PowerRename
-/// window, `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window, and
-/// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window —
+/// window, `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window,
+/// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window, and
+/// `HANDBAR_OPEN_HOSTS=1` for the Hosts window —
 /// for UI tests and direct dev access, bypassing the "XCUITest can't click
 /// the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
@@ -251,6 +268,10 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_LIGHTSWITCH"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_LIGHTSWITCH=1 — opening the light-switch window at launch")
                 ModuleWindow.open(id: "light-switch", via: openWindow)
+            }
+            if environment["HANDBAR_OPEN_HOSTS"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_HOSTS=1 — opening the hosts window at launch")
+                ModuleWindow.open(id: "hosts", via: openWindow)
             }
         }
     }

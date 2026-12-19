@@ -3,9 +3,9 @@ import Foundation
 /// The module list shipped with the app shell (Phase 0).
 public enum BuiltInModules {
     /// `image-upscaler` is the v1 anchor (available, phase 1); `awake`,
-    /// `color-picker`, `power-ocr`, `power-rename`, `image-resizer` and
-    /// `light-switch` are available (phase 2) — Hosts is the remaining
-    /// phase 2 entry (a later round).
+    /// `color-picker`, `power-ocr`, `power-rename`, `image-resizer`,
+    /// `light-switch` and `hosts` are available (phase 2) — Phase 2 ships
+    /// complete (8 modules, all available).
     public static let all: [ToolModule] = [
         ImageUpscalerModule(),
         AwakeModule(),
@@ -14,6 +14,7 @@ public enum BuiltInModules {
         ImageResizerModule(),
         PowerOCRModule(),
         LightSwitchModule(),
+        HostsModule(),
     ]
 }
 
@@ -68,6 +69,14 @@ struct PowerOCRModule: ToolModule {
 struct LightSwitchModule: ToolModule {
     var id: String { "light-switch" }
     var titleKey: String { "module.light-switch.title" }
+    var category: ModuleCategory { .utilities }
+    var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .available }
+}
+
+struct HostsModule: ToolModule {
+    var id: String { "hosts" }
+    var titleKey: String { "module.hosts.title" }
     var category: ModuleCategory { .utilities }
     var roadmapPhase: Int { 2 }
     var availability: ModuleAvailability { .available }

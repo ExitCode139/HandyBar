@@ -447,6 +447,384 @@
         }
       }
     },
+    "hosts.action.add" : {
+      "comment" : "Button that adds the form's entry to the hosts document.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6dfb\u52a0"
+          }
+        }
+      }
+    },
+    "hosts.action.cancel" : {
+      "comment" : "Button that leaves edit mode and clears the form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u53d6\u6d88"
+          }
+        }
+      }
+    },
+    "hosts.action.delete" : {
+      "comment" : "Button that removes the entry from the hosts document.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5220\u9664"
+          }
+        }
+      }
+    },
+    "hosts.action.edit" : {
+      "comment" : "Button that loads the entry into the form for editing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u7f16\u8f91"
+          }
+        }
+      }
+    },
+    "hosts.action.restore" : {
+      "comment" : "Button that restores the hosts file from this backup copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restore"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6062\u590d"
+          }
+        }
+      }
+    },
+    "hosts.action.save" : {
+      "comment" : "Button that writes the hosts document to /etc/hosts (with authorization).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u4fdd\u5b58"
+          }
+        }
+      }
+    },
+    "hosts.action.update" : {
+      "comment" : "Button that confirms editing the selected entry in place.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u66f4\u65b0"
+          }
+        }
+      }
+    },
+    "hosts.backup.empty" : {
+      "comment" : "Empty-state hint in the backups disclosure when no backups exist yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No backups yet."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6682\u65e0\u5907\u4efd\u3002"
+          }
+        }
+      }
+    },
+    "hosts.backup.title.format" : {
+      "comment" : "Backups disclosure title. %d is the number of backup copies.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups (%d)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5907\u4efd\uff08%d\uff09"
+          }
+        }
+      }
+    },
+    "hosts.badge.dirty" : {
+      "comment" : "Badge shown while the document has unsaved changes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unsaved changes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u672a\u4fdd\u5b58\u7684\u66f4\u6539"
+          }
+        }
+      }
+    },
+    "hosts.empty" : {
+      "comment" : "Empty-state hint in the entries list when the hosts file has no entries.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No entries."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6682\u65e0\u6761\u76ee\u3002"
+          }
+        }
+      }
+    },
+    "hosts.error.invalid-hostname" : {
+      "comment" : "Validation error: a hostname is invalid. Also shown when no hostname was entered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid hostname."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u57df\u540d\u4e0d\u5408\u6cd5\u3002"
+          }
+        }
+      }
+    },
+    "hosts.error.invalid-ip" : {
+      "comment" : "Validation error: the entered IP address is invalid.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invalid IP address."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP \u5730\u5740\u4e0d\u5408\u6cd5\u3002"
+          }
+        }
+      }
+    },
+    "hosts.error.save" : {
+      "comment" : "Generic failure message for save/read-back failure (no detail fabricated, A1).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn't save the hosts file."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u65e0\u6cd5\u4fdd\u5b58 hosts \u6587\u4ef6\u3002"
+          }
+        }
+      }
+    },
+    "hosts.field.domains" : {
+      "comment" : "Placeholder for the hostnames field of the add/edit form (space-separated).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hostnames (space-separated)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u57df\u540d\uff08\u7a7a\u683c\u5206\u9694\uff09"
+          }
+        }
+      }
+    },
+    "hosts.field.ip" : {
+      "comment" : "Placeholder for the IP address field of the add/edit form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "IP"
+          }
+        }
+      }
+    },
+    "hosts.hint.comments" : {
+      "comment" : "Footer hint that comments and blank lines are preserved when saving.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comments and blank lines are preserved when saving."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u4fdd\u5b58\u65f6\u6ce8\u91ca\u4e0e\u7a7a\u884c\u539f\u6837\u4fdd\u7559\u3002"
+          }
+        }
+      }
+    },
+    "hosts.status.canceled" : {
+      "comment" : "Status line: the write was not performed because the authorization dialog was canceled.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved — authorization canceled"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u672a\u4fdd\u5b58\u2014\u2014\u5df2\u53d6\u6d88\u6388\u6743"
+          }
+        }
+      }
+    },
+    "hosts.status.flush-warning" : {
+      "comment" : "Status line: saved, but the DNS cache refresh failed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved, but DNS cache refresh failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5df2\u4fdd\u5b58\uff0c\u4f46 DNS \u7f13\u5b58\u5237\u65b0\u5931\u8d25"
+          }
+        }
+      }
+    },
+    "hosts.status.restored" : {
+      "comment" : "Status line: the hosts file was restored from a backup copy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored from backup"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5df2\u4ece\u5907\u4efd\u6062\u590d"
+          }
+        }
+      }
+    },
+    "hosts.status.saved" : {
+      "comment" : "Status line: the hosts file was saved successfully.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5df2\u4fdd\u5b58"
+          }
+        }
+      }
+    },
     "imageresizer.add.files" : {
       "comment" : "Button that opens a panel to choose files to resize.",
       "extractionState" : "manual",
@@ -1125,6 +1503,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取色器"
+          }
+        }
+      }
+    },
+    "module.hosts.title" : {
+      "comment" : "Title of the Hosts module row in the main panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts Editor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts \u7f16\u8f91"
           }
         }
       }
@@ -2613,6 +3009,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取色器"
+          }
+        }
+      }
+    },
+    "window.hosts.title" : {
+      "comment" : "Title of the standalone Hosts window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts Editor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hosts \u7f16\u8f91"
           }
         }
       }

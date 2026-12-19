@@ -273,6 +273,38 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "light-switch window title missing")
     }
 
+    // MARK: - Hosts window launch hook（地基⑩ Task 4）
+
+    /// `HANDBAR_OPEN_HOSTS=1` opens the standalone Hosts window at launch
+    /// （与 HANDBAR_OPEN_LIGHTSWITCH 对称；XCUITest 无法点菜单栏图标的既知
+    /// 限制，钩子绕过该限制；执行环境同既有 UI 套件——owner GUI 会话人工
+    /// 验收，只写不跑）。
+    func test_launch_hook_opens_hosts_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_HOSTS"] = "1"
+        app.launch()
+
+        // Signature element: the footer hint line — the hosts window's only
+        // static text guaranteed regardless of /etc/hosts content (the entries
+        // list empty state depends on the host file). Hedged with the form's
+        // Add button (always rendered; disabled-when-empty still exists in AX).
+        let hint = app.staticTexts["Comments and blank lines are preserved when saving."]
+        let hintZh = app.staticTexts["保存时注释与空行原样保留。"]
+        let add = app.buttons["Add"]
+        let addZh = app.buttons["添加"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [hint, hintZh, add, addZh], timeout: 15),
+            "hosts window did not open via HANDBAR_OPEN_HOSTS=1"
+        )
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Hosts Editor' OR title == 'Hosts 编辑'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "hosts window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because
