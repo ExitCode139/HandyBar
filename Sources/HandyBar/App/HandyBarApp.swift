@@ -23,6 +23,10 @@ struct HandyBarApp: App {
     // ImageResizer 控制器（地基⑧）：app 生命周期——文件列表/撤销槽为内存态，
     // 关窗不清空（语义沿 PowerRename 先例；默认 planner = P24 默认规格）。
     @StateObject private var imageResizer = ImageResizerController()
+    // LightSwitch 控制器（地基⑨）：app 生命周期——外观切换写入系统，关窗不
+    // 影响（沿 Awake「关窗不断言」边界）；真实引擎 SystemAppearanceEngine
+    // （N3 读键 / N4 写路径；J1 两态 UI，auto 仅状态行显示）。
+    @StateObject private var lightSwitch = LightSwitchController(engine: SystemAppearanceEngine())
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -153,6 +157,16 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 720, height: 540)
 
+        // The standalone LightSwitch window（地基⑨ 设计 §6，J1 两态）：深/浅
+        // segmented + 状态行 + 错误区；控制器经 environmentObject 注入（视图
+        // 消费）。320×200 小窗（N8，沿 awake 量级）；关窗不影响已切换的系统
+        // 外观（切换已写入系统）。
+        Window(LocalizedStringKey("window.light-switch.title"), id: "light-switch") {
+            LightSwitchWindowView()
+                .environmentObject(lightSwitch)
+        }
+        .defaultSize(width: 320, height: 200)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -186,7 +200,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// same for the awake window, `HANDBAR_OPEN_COLORPICKER=1` for the
 /// color-picker palette window, `HANDBAR_OPEN_POWEROCR=1` for the PowerOCR
 /// text-history window, `HANDBAR_OPEN_POWERRENAME=1` for the PowerRename
-/// window, and `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window —
+/// window, `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window, and
+/// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window —
 /// for UI tests and direct dev access, bypassing the "XCUITest can't click
 /// the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
@@ -239,6 +254,11 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_IMAGERESIZER"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_IMAGERESIZER=1 — opening the image-resizer window at launch")
                 openWindow(id: "image-resizer")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            if environment["HANDBAR_OPEN_LIGHTSWITCH"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_LIGHTSWITCH=1 — opening the light-switch window at launch")
+                openWindow(id: "light-switch")
                 NSApp.activate(ignoringOtherApps: true)
             }
         }

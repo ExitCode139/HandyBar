@@ -29,6 +29,10 @@ targets:
         # The panel carries a Quit button since there is no Dock-icon
         # right-click → Quit for an LSUIElement app.
         INFOPLIST_KEY_LSUIElement: YES
+        # LightSwitch（地基⑨）：NSAppleScript 控制系统事件（System Events）切
+        # 换外观 → 首次执行弹 TCC 授权框；此文案显示在系统授权框中（en 本体；
+        # zh-Hans 机制 = T3 spike，不过则 en-only + known-limitation）。
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: "HandyBar switches your macOS appearance (dark/light/auto) by controlling System Events."
   HandyBarKit:
     type: framework
     platform: macOS

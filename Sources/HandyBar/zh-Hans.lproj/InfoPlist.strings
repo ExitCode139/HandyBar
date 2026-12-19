@@ -1,0 +1,5 @@
+/* Info.plist 本地化（地基⑨ LightSwitch）：NSAppleEventsUsageDescription 的
+   zh-Hans 翻译。en 本体在 project.yml（INFOPLIST_KEY_NSAppleEventsUsageDescription，
+   XcodeGen 生成 Info.plist 时写入）。T3 spike：验证 XcodeGen 对 sources 内
+   .lproj 目录的处理（不过则回退 en-only + known-limitation）。 */
+"NSAppleEventsUsageDescription" = "HandyBar 通过控制系统事件（System Events）切换您的 macOS 外观（深色/浅色/自动）。";

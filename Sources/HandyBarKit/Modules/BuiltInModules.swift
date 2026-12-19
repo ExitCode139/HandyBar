@@ -3,8 +3,8 @@ import Foundation
 /// The module list shipped with the app shell (Phase 0).
 public enum BuiltInModules {
     /// `image-upscaler` is the v1 anchor (available, phase 1); `awake`,
-    /// `color-picker`, `power-ocr`, `power-rename` and `image-resizer` are
-    /// available (phase 2); the rest are phase-2 roadmap.
+    /// `color-picker`, `power-ocr`, `power-rename`, `image-resizer` and
+    /// `light-switch` are available (phase 2) — Phase 2 ships complete.
     public static let all: [ToolModule] = [
         ImageUpscalerModule(),
         AwakeModule(),
@@ -69,5 +69,5 @@ struct LightSwitchModule: ToolModule {
     var titleKey: String { "module.light-switch.title" }
     var category: ModuleCategory { .utilities }
     var roadmapPhase: Int { 2 }
-    var availability: ModuleAvailability { .planned }
+    var availability: ModuleAvailability { .available }
 }

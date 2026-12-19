@@ -90,6 +90,7 @@ struct HandyBarPanelView: View {
         "power-ocr": "power-ocr",
         "power-rename": "power-rename",
         "image-resizer": "image-resizer",
+        "light-switch": "light-switch",
     ]
 
     /// Tap action for available module rows: open the module's window and

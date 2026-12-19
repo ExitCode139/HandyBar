@@ -242,6 +242,37 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "image-resizer window title missing")
     }
 
+    // MARK: - LightSwitch window launch hook（地基⑨ Task 3）
+
+    /// `HANDBAR_OPEN_LIGHTSWITCH=1` opens the standalone LightSwitch window at
+    /// launch（与 HANDBAR_OPEN_IMAGERESIZER 对称；XCUITest 无法点菜单栏图标的
+    /// 既知限制，钩子绕过该限制；执行环境同既有 UI 套件——owner GUI 会话人工
+    /// 验收，只写不跑）。
+    func test_launch_hook_opens_lightswitch_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_LIGHTSWITCH"] = "1"
+        app.launch()
+
+        // Signature element: the segmented mode picker's options. Segmented
+        // controls' AX exposure of segments is unverified (suite is best-effort
+        // per the carry-over note) — accept static text OR button forms.
+        let dark = app.staticTexts["Dark"]
+        let darkZh = app.staticTexts["深色"]
+        let darkButton = app.buttons["Dark"]
+        let darkButtonZh = app.buttons["深色"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [dark, darkZh, darkButton, darkButtonZh], timeout: 15),
+            "light-switch window did not open via HANDBAR_OPEN_LIGHTSWITCH=1"
+        )
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Light Switch' OR title == '深浅色切换'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "light-switch window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because

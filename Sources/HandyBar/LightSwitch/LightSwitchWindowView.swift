@@ -3,8 +3,9 @@ import HandyBarKit
 
 /// light-switch 专属窗口（地基⑨ 设计 §6，**J1 两态**）：深/浅 segmented +
 /// 错误区 + 状态行。`.auto` 不渲染（R1 spike 裁决 2026-12-19：defaults 写
-/// auto 不即时生效 → J1 回退；`setMode(.auto)` UI 不可达，引擎回读 `.auto`
-/// 时状态行诚实降级为 unknown——不伪造 auto 名）。
+/// auto 不即时生效 → J1 回退；`setMode(.auto)` UI 不可达；引擎回读 `.auto`
+/// 时状态行显「自动」——J1 裁决追加 mode.auto 显示键：写路径回退不豁免
+/// 显示路径诚实，A1）。
 ///
 /// 本视图只消费 `LightSwitchController` 公开面；窗口关闭不影响已切换的系统
 /// 外观（切换已写入系统；控制器是 app 生命周期 `@StateObject`，接线 T3）。
@@ -63,8 +64,8 @@ struct LightSwitchWindowView: View {
         }
     }
 
-    /// 状态行：可读深/浅 → format + 模式名；nil（未读）或 .auto（J1 无
-    /// auto 词汇，modeName 返回 nil）→ unknown（不伪造）。
+    /// 状态行：可读 → format + 模式名（深/浅/自动三态词汇——J1 裁决追加
+    /// auto 显示键）；nil（未读）→ unknown（不伪造）。
     @ViewBuilder
     private var statusRow: some View {
         if let mode = lightSwitch.currentMode, let name = Self.modeName(mode) {
@@ -100,8 +101,10 @@ struct LightSwitchWindowView: View {
         comment: "Status line showing the currently applied appearance. %@ is the mode name."
     )
 
-    /// 模式名（本地化，状态行用）：J1 两态词汇（深/浅）；`.auto` → nil
-    /// （J1 无 auto 键，statusRow 回退 unknown——不伪造 auto 名）。
+    /// 模式名（本地化，状态行用）：深/浅/自动三态词汇——J1 裁决追加
+    /// `lightswitch.mode.auto` 显示键（写路径不渲染 auto，显示路径诚实，
+    /// A1）。返回类型保持 Optional：statusRow if-let 链结构不动
+    /// （currentMode nil → unknown 仍走该分支）。
     private static func modeName(_ mode: AppearanceMode) -> String? {
         switch mode {
         case .dark:
@@ -111,7 +114,8 @@ struct LightSwitchWindowView: View {
             return NSLocalizedString("lightswitch.mode.light",
                                     comment: "Segmented picker option: light appearance.")
         case .auto:
-            return nil
+            return NSLocalizedString("lightswitch.mode.auto",
+                                    comment: "Status line mode name for automatic appearance (display only; the picker does not render it).")
         }
     }
 }
