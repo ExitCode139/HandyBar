@@ -2,7 +2,7 @@
 
 > 上游决策：roadmap「A 级模块逐个上线」（主设计文档 §5.2 Phase 2 表：awake → ColorPicker → PowerOCR → PowerRename → ImageResizer → **LightSwitch** → Hosts；④–⑧ 已按此表落地，本文 = ⑨）。
 > 可行性评估分级（§3.2）：**A 级，<1 周，NSApp.effectiveAppearance / AppleScript，纯用户态公开 API**。
-> 状态：**待 owner 批准**（交互形态方案 A + 默认「深色」已口头拍板 2026-12-19）。
+> 状态：**owner 已批准**（2026-12-19；交互形态方案 A + 默认「深色」口头拍板同日）。实施计划：`docs/superpowers/plans/2026-12-19-handybar-phase2-lightswitch.md`。
 
 ## 1. 意图与为什么
 
