@@ -997,7 +997,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "图片缩放"
+            "value" : "图片缩小"
           }
         }
       }
@@ -2486,7 +2486,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\u56fe\u7247\u7f29\u653e"
+            "value" : "图片缩小"
           }
         }
       }

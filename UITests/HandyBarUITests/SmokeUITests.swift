@@ -237,7 +237,7 @@ final class SmokeUITests: XCTestCase {
 
         // Window title matches the approved spec (en / zh-Hans).
         let titled = app.windows
-            .matching(NSPredicate(format: "title == 'Image Resizer' OR title == '图片缩放'"))
+            .matching(NSPredicate(format: "title == 'Image Resizer' OR title == '图片缩小'"))
             .firstMatch
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "image-resizer window title missing")
     }
