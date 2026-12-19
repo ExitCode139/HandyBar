@@ -48,14 +48,14 @@
 - **N7 · 测试数预期**：T1 后 **232** executed（219+13）；T3 后 **233**（flip −1 +2）；全绿预期 **233 executed / 1 skipped / 0 failures**。
 - **N8 · scene/钩子/路由钉值**：window id `light-switch`；钩子 `HANDBAR_OPEN_LIGHTSWITCH`；路由 `"light-switch": "light-switch"`；scene 尺寸 `.defaultSize(width: 320, height: 200)`（小窗，沿 awake 量级）。
 
-### 0.3 本地化键清单（三态 9 键定稿，145 → 154；J1 两态分支 8 键 → 153）
+### 0.3 本地化键清单（**9 键定稿，145 → 154**；J1 两态分支经 T2 评审期裁决追加 `lightswitch.mode.auto`——写路径回退不豁免显示路径诚实，A1）
 
 | key | en | zh-Hans |
 |---|---|---|
 | `window.light-switch.title` | Light Switch | 深浅色切换 |
 | `lightswitch.mode.dark` | Dark | 深色 |
 | `lightswitch.mode.light` | Light | 浅色 |
-| `lightswitch.mode.auto` | Auto | 自动（J1 分支不加此键） |
+| `lightswitch.mode.auto` | Auto | 自动（仅状态行显示用；picker 不渲染） |
 | `lightswitch.status.current.format` | Current: %@ | 当前：%1$@ |
 | `lightswitch.status.unknown` | Unknown | 未知 |
 | `lightswitch.error.apply` | Couldn't change the appearance. Try again. | 无法切换外观，请重试。 |
@@ -170,7 +170,7 @@ public func setMode(_ mode: AppearanceMode)  // selectedMode = mode; engine.setM
 
 **门（全绿才收）**：
 - `xcodebuild build` + `build-for-testing` SUCCEEDED 零 warning
-- `python3 scripts/check_localization.py ...` → `OK: 154`（三态）/ `OK: 153`（J1）
+- `python3 scripts/check_localization.py ...` → **`OK: 154`**（9 键定稿，J1 裁决含 mode.auto 显示键）
 - xcstrings 往返零漂移（除 N1 一处值修订）
 - 全量 KitTests 安静协议 → **233 executed / 1 skipped / 0 failures**（N7）
 - 脚本单测无涉及（无脚本改动）
