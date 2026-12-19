@@ -4,7 +4,8 @@ import Foundation
 public enum BuiltInModules {
     /// `image-upscaler` is the v1 anchor (available, phase 1); `awake`,
     /// `color-picker`, `power-ocr`, `power-rename`, `image-resizer` and
-    /// `light-switch` are available (phase 2) — Phase 2 ships complete.
+    /// `light-switch` are available (phase 2) — Hosts is the remaining
+    /// phase 2 entry (a later round).
     public static let all: [ToolModule] = [
         ImageUpscalerModule(),
         AwakeModule(),

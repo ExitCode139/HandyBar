@@ -31,7 +31,8 @@ targets:
         INFOPLIST_KEY_LSUIElement: YES
         # LightSwitch（地基⑨）：NSAppleScript 控制系统事件（System Events）切
         # 换外观 → 首次执行弹 TCC 授权框；此文案显示在系统授权框中（en 本体；
-        # zh-Hans 机制 = T3 spike，不过则 en-only + known-limitation）。
+        # zh-Hans 机制已实证 = T3 spike 过，bundle 含编译 zh-Hans.lproj/
+        # InfoPlist.strings）。
         INFOPLIST_KEY_NSAppleEventsUsageDescription: "HandyBar switches your macOS appearance (dark/light/auto) by controlling System Events."
   HandyBarKit:
     type: framework

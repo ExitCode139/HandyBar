@@ -162,11 +162,13 @@ public func setMode(_ mode: AppearanceMode)  // selectedMode = mode; engine.setM
 2. `HandyBarPanelView.swift`：`moduleWindowRouting` +1 `"light-switch": "light-switch"`。
 3. `BuiltInModules.swift`：`LightSwitchModule.availability` → `.available`。
 4. `ModuleRegistryTests.swift`（TDD flip，先 RED）：删 `test_planned_modules_marked`，新增 `test_lightswitch_is_available_phase2`（available + phase 2 双断言）+ `test_no_planned_modules_remain`（BuiltInModules.all 全部 available——钉 Phase 2 收官态）。
-5. `Localizable.xcstrings`：§0.3 键表纯追加（三态 9 键 / J1 8 键）+ N1 值修订（module.light-switch.title zh）；键序字母落位；往返字节级核验。
+5. `Localizable.xcstrings`：§0.3 键表纯追加（9 键定稿 → 门 154，见 §0.3 裁决记录）+ N1 值修订（module.light-switch.title zh）；键序字母落位；往返字节级核验。
 6. `project.yml`：`INFOPLIST_KEY_NSAppleEventsUsageDescription`（HandyBar target settings）。
 7. `SmokeUITests.swift`：+1 冒烟 `HANDBAR_OPEN_LIGHTSWITCH`（只写不跑，沿先例）。
 
 **Info.plist zh-Hans spike**：构建后检查 .app bundle 是否含 `zh-Hans.lproj/InfoPlist.strings`——XcodeGen 对 sources 内 `.lproj` 目录的处理需实证；不过 → 回退 en-only + known-limitation（记 §7 候选）。
+
+> 勘误（收口 2026-12-19，终审 Minor 4）：T3 实际改动 9 文件——除上述 7 处清单外，另含 `LightSwitchWindowView.swift`（modeName(.auto) 显示键跟进，ledger 裁决授权）与 `Sources/HandyBar/zh-Hans.lproj/InfoPlist.strings`（spike 产物，机制实证通过）。
 
 **门（全绿才收）**：
 - `xcodebuild build` + `build-for-testing` SUCCEEDED 零 warning
