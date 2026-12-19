@@ -27,8 +27,9 @@ struct HandyBarApp: App {
     // 影响（沿 Awake「关窗不断言」边界）；真实引擎 SystemAppearanceEngine
     // （N3 读键 / N4 写路径；J1 两态 UI，auto 仅状态行显示）。
     @StateObject private var lightSwitch = LightSwitchController(engine: SystemAppearanceEngine())
-    // Hosts 控制器（地基⑩）：app 生命周期——文档为内存态，关窗不清空（无
-    // 持久化；未保存内容随 app 退出丢弃——诚实语义）。真实引擎
+    // Hosts 控制器（地基⑩）：app 生命周期——文档为内存态（无持久化；app 退出丢弃）；
+    // 关窗不销毁控制器，但窗口重开 onAppear refresh → 未保存编辑丢弃（设计 §8 L7）。
+    // 真实引擎 SystemHostsEngine（读写 /etc/hosts，保存/恢复经授权框）+
     // SystemHostsEngine（读写 /etc/hosts，保存/恢复经授权框）+
     // HostsBackupStore（备份目录默认）。
     @StateObject private var hosts = HostsController(engine: SystemHostsEngine(),
@@ -176,7 +177,8 @@ struct HandyBarApp: App {
         // The standalone Hosts window（地基⑩ 设计 §6）：hosts 条目编辑主窗口
         // ——共享表单 / dirty 徽标 + 保存 / 条目列表 / 状态行 / 备份区全在窗口
         // 内。控制器经 environmentObject 注入（视图消费）；420×520（N9 钉值）。
-        // 关窗不清空内存文档（未保存内容随 app 退出丢弃——诚实语义，无持久化）。
+        // 关窗不销毁控制器（内存文档随 app 存活）；窗口重开 refresh → 未保存编辑
+        // 丢弃（设计 §8 L7）。
         Window(LocalizedStringKey("window.hosts.title"), id: "hosts") {
             HostsWindowView()
                 .environmentObject(hosts)

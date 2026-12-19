@@ -17,7 +17,7 @@ public final class HostsController: ObservableObject {
     @Published public private(set) var entries: [HostsEntry] = []
     /// 上次 refresh/save 后有增/改/删（N8）。
     @Published public private(set) var isDirty: Bool = false
-    /// 最近一次诚实错误（A1）；成功时清除。
+    /// 最近一次诚实错误（A1）；写入成功时清除（编辑 add/update 成功不清——终审 T3-③）。
     @Published public private(set) var lastError: HostsError?
     /// 最近一次写入结果状态（N6/N8）。
     @Published public private(set) var lastStatus: HostsStatus?

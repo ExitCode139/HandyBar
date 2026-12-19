@@ -5,7 +5,9 @@
 > 可行性评估分级（§3.2）：**A 级**——但新增 surface：**root 提权写**（`/etc/hosts`
 > root:wheel → `osascript do shell script … with administrator privileges` 系统授权框）。
 > 状态：**owner 已批准**（2026-12-19；brainstorming 会话：核心形态方案 A + 校验范围
-> 「只校验新增/修改」裁决同日；builder check 唯一问题已闭环）。实施计划：待 writing-plans。
+> 「只校验新增/修改」裁决同日；builder check 唯一问题已闭环）。实施计划：
+> `docs/superpowers/plans/2026-12-19-handybar-phase2-hosts.md`（`841749e`；SDD 4/4 完成，终审
+> Ready to merge）。
 
 ## 1. 意图与为什么
 
@@ -89,7 +91,7 @@ HostsValidator.swift       IPv4/IPv6/hostname 校验（inet_pton + RFC 1123 标�
 HostsBackupStore.swift     备份副本管理（目录注入可测）
 HostsFileEngine.swift      协议 + 错误枚举
 SystemHostsEngine.swift    真实实现（读 = 直读；写 = NSAppleScript 提权）
-MockHostsFileEngine.swift  测试实现
+MockHostsEngine.swift      测试实现
 HostsController.swift      状态机（@MainActor，沿 LightSwitchController 先例）
 ```
 
@@ -191,6 +193,13 @@ dirty 徽标 / 备份区标题 / 恢复 / 恢复成功 / 注释保留提示 / �
 - L5：**授权框同步阻塞调用线程**——`do shell script … with administrator privileges`
   阻塞至用户响应（同构 LightSwitch L3；系统弹框前台可交互、无挂死；主线程阻塞期间
   天然防重复保存）；异步化留后续迭代候选。（controller 裁决，builder check skipped 项）
+- L6：**CRLF 文件编辑边界**（终审收口定稿 2026-12-19）——v1 LF 范围：CRLF 行 verbatim
+  保留、round-trip 安全；但编辑 CRLF 文件中的条目会将其规范化为 LF（文件内混合行尾），
+  且行尾 `\r` 会使该条目的 domains 带尾随 CR（实测 CR ∉ `CharacterSet.whitespaces`，
+  视图拆分不剥离）→ 编辑边界报 invalid-hostname，需用户重输域名。
+- L7：**关窗重开丢弃未保存编辑**（终审新发现，收口定稿）——窗口关闭后重新打开触发
+  onAppear refresh → 未保存编辑被静默丢弃（窗口关闭无 dirty 提示，§10 已递延）；
+  控制器对象生命周期随 app（关窗不销毁），非文档持久化——App 层注释已同步修正措辞。
 
 ## 9. Owner GUI 验收清单（合并前，沿先例）
 
