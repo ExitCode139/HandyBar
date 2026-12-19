@@ -12,59 +12,51 @@ struct HandyBarPanelView: View {
     private let registry = ModuleRegistry(modules: BuiltInModules.all)
 
     var body: some View {
-        List {
-            ForEach(pinnedModules, id: \.id) { module in
-                ModuleRowView(module: module, onTap: onTap(for: module))
-            }
-            ForEach(plannedGroups, id: \.category) { group in
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(pinnedModules, id: \.id) { module in
+                    ModuleRowView(module: module, onTap: onTap(for: module))
+                }
+                ForEach(plannedGroups, id: \.category) { group in
+                    Text(LocalizedStringKey(Self.categoryTitleKey(group.category)))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
+                        .padding(.bottom, 2)
+                        .padding(.horizontal, 8)
                     ForEach(group.modules, id: \.id) { module in
                         ModuleRowView(module: module, onTap: onTap(for: module))
                     }
-                } header: {
-                    Text(LocalizedStringKey(Self.categoryTitleKey(group.category)))
                 }
-            }
 
-            Button {
-                openSettings()
-            } label: {
-                HStack {
-                    Text(LocalizedStringKey("panel.settings"))
-                    Spacer()
+                PanelFooterButton(titleKey: LocalizedStringKey("panel.settings")) {
+                    openSettings()
                 }
-            }
-            .buttonStyle(.plain)
 
-            Button {
-                updates.checkNow()
-            } label: {
-                HStack {
-                    Text(LocalizedStringKey("panel.check-for-updates"))
-                    Spacer()
+                PanelFooterButton(titleKey: LocalizedStringKey("panel.check-for-updates")) {
+                    updates.checkNow()
                 }
-            }
-            .buttonStyle(.plain)
 
-            // Quit: the app is LSUIElement (no Dock icon, owner decision
-            // 2026-12-13), so this is the only in-app way to terminate.
-            Button {
-                NSApp.terminate(nil)
-            } label: {
-                HStack {
-                    Text(LocalizedStringKey("panel.quit"))
-                    Spacer()
+                // Quit: the app is LSUIElement (no Dock icon, owner decision
+                // 2026-12-13), so this is the only in-app way to terminate.
+                PanelFooterButton(titleKey: LocalizedStringKey("panel.quit")) {
+                    NSApp.terminate(nil)
                 }
             }
-            .buttonStyle(.plain)
+            .padding(.vertical, 8)
         }
-        // Explicit height: `MenuBarExtra(.window)` sizes the panel to the
-        // content's ideal size, but a `List` reports an unstable (lazy) height
-        // on its first layout pass — so the panel opened clipped on the very
-        // first click and only sized correctly once the layout was cached.
-        // A deterministic height makes the first display correct. (~12 rows:
-        // 7 modules + 2 section headers + 3 buttons ≈ 340pt; 360 leaves headroom.)
-        .frame(width: 300, height: 360)
+        // Auto height (design: 2026-12-18-handybar-panel-autoheight): `List`
+        // reported an unstable (lazy) ideal height on its first layout pass —
+        // the panel opened clipped on the very first click, so a fixed
+        // height (360) was the deterministic workaround. `ScrollView { VStack }`
+        // reports a stable ideal height, so the panel sizes to its content and
+        // the fixed height is gone; `maxHeight: 520` caps growth as modules
+        // ship (scrolls beyond that). If the first click ever clips or the
+        // panel mis-sizes (R1), fall back to row-count height estimation
+        // (design J3, plan B).
+        .frame(width: 300)
+        .frame(maxHeight: 520)
     }
 
     /// Available modules hoisted to the top of the panel (v1 anchor: image-upscaler).
@@ -120,6 +112,7 @@ struct HandyBarPanelView: View {
 struct ModuleRowView: View {
     let module: ToolModule
     var onTap: (() -> Void)? = nil
+    @State private var isHovering = false
 
     private var isPlanned: Bool { module.availability == .planned }
 
@@ -134,6 +127,13 @@ struct ModuleRowView: View {
                     .foregroundStyle(Color.secondary)
             }
         }
+        .padding(.vertical, 5)
+        .padding(.horizontal, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(isHovering && !isPlanned ? Color.secondary.opacity(0.15) : .clear)
+        )
+        .onHover { isHovering = $0 }
         .disabled(isPlanned)
         .contentShape(Rectangle())
         .onTapGesture {
@@ -146,4 +146,29 @@ struct ModuleRowView: View {
         "panel.phase.tag",
         comment: "Trailing tag for planned modules, e.g. 'Phase 2'. %lld is the roadmap phase number."
     )
+}
+
+/// Panel footer text button (Settings / Check for Updates / Quit): replaces
+/// the former `List` rows' plain buttons; approximates the List row's rounded
+/// hover highlight (design J1 — visual parity is owner-accepted, not pinned).
+private struct PanelFooterButton: View {
+    let titleKey: LocalizedStringKey
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(titleKey)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 5)
+                .padding(.horizontal, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(isHovering ? Color.secondary.opacity(0.15) : .clear)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
+    }
 }
