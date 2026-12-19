@@ -44,7 +44,7 @@
 - **N3 · 引擎读取键名钉值**（UserDefaults 域）：`AppleInterfaceStyle`（值 "Dark" = 深色；键不存在 = 浅色）+ `AppleInterfaceStyleSwitchesAutomatically`（Bool，true → `.auto` 优先于基值）。
 - **N4 · 写路径钉值**：深/浅 = `NSAppleScript`，脚本 `tell application "System Events" to tell appearance preferences to set dark mode to <true|false>`；自动 = defaults 写入 N3 两键（值以 spike 裁决为准，§Task 1 S1）。
 - **N5 · 错误钉值**：NSAppleScript 错误码 **-1743**（errAEEventNotPermitted）→ `.tccDenied`；其余 → `.appleScriptFailed(String)`（携带 `errorMessage` 描述）。
-- **N6 · 可测性注入**：`SystemAppearanceEngine(defaults: UserDefaults = .standard)`——测试注入 `UserDefaults(suiteName:)` 隔离域，不碰真实域。
+- **N6 · 可测性注入**：`SystemAppearanceEngine(defaults: UserDefaults = .standard)`——测试注入 `UserDefaults(suiteName:)` 隔离域，不碰真实域。**勘误（T1 评审 2026-12-19）**：suite 读取会 fall-through 至 NSGlobalDomain，「两键皆缺」无法在隔离域构造——T1 测试 9/10 以影子值钉同一引擎分支（覆盖等价，确定性成立）；后续任务勿再依赖「真缺省」构造。
 - **N7 · 测试数预期**：T1 后 **232** executed（219+13）；T3 后 **233**（flip −1 +2）；全绿预期 **233 executed / 1 skipped / 0 failures**。
 - **N8 · scene/钩子/路由钉值**：window id `light-switch`；钩子 `HANDBAR_OPEN_LIGHTSWITCH`；路由 `"light-switch": "light-switch"`；scene 尺寸 `.defaultSize(width: 320, height: 200)`（小窗，沿 awake 量级）。
 
