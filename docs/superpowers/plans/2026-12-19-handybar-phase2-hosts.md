@@ -128,7 +128,7 @@
   `.utilities` / roadmapPhase 2 / `.available`；BuiltInModules 头部注释 + ModuleRegistryTests
   `test_no_planned_modules_remain` 注释同步（Hosts 入册 → Phase 2 收官态）。
 
-### 0.3 本地化键清单（**24 键定稿，154 → 178**；设计估 ~20，定稿 24）
+### 0.3 本地化键清单（**23 键定稿，154 → 177**；设计估 ~20；preflight 裁决 2026-12-19：`hosts.error.read` 无消费处剔除，24→23）
 
 | key | en | zh-Hans |
 |---|---|---|
@@ -149,7 +149,6 @@
 | `hosts.status.restored` | Restored from backup | 已从备份恢复 |
 | `hosts.status.flush-warning` | Saved, but DNS cache refresh failed | 已保存，但 DNS 缓存刷新失败 |
 | `hosts.error.save` | Couldn't save the hosts file. | 无法保存 hosts 文件。 |
-| `hosts.error.read` | Couldn't read the hosts file. | 无法读取 hosts 文件。 |
 | `hosts.error.invalid-ip` | Invalid IP address. | IP 地址不合法。 |
 | `hosts.error.invalid-hostname` | Invalid hostname. | 域名不合法。 |
 | `hosts.backup.title.format` | Backups (%d) | 备份（%d） |
@@ -158,8 +157,8 @@
 | `hosts.hint.comments` | Comments and blank lines are preserved when saving. | 保存时注释与空行原样保留。 |
 
 UI 错误映射（T3 钉值）：`.authCanceled` → `status.canceled`；`.invalidIP` → `error.invalid-ip`；
-`.invalidHostname` → `error.invalid-hostname`；`.shellFailed`/`.unknown`（保存/读取语境）→
-`error.save`/`error.read`（controller 不区分语境时统一 `error.save`，细节 A1 不伪造）。
+`.invalidHostname` → `error.invalid-hostname`；`.shellFailed`/`.unknown` → **统一 `error.save`**
+（controller 不区分读/写语境；读取失败近乎不可能——/etc/hosts 644；通用文案不伪造细节，A1）。
 状态行：`.saved`/`.restored` → 对应键；`.flushWarning` → `status.flush-warning`。
 
 ## Task 1 · Kit 上：条目模型 + 解析器 + 校验器 + 19 条单测
@@ -343,13 +342,13 @@ public func restore(_ backup: HostsBackup)               // 同管线（备份�
    backupStore: HostsBackupStore())`；Window scene id `hosts`（`window.hosts.title`，N9 尺寸 420×520）；
    `MenuBarLabelView` 钩子 `HANDBAR_OPEN_HOSTS`（含 logger 行 + 头部注释 :198–204 同步）。
 4. `HandyBarPanelView.swift`：`moduleWindowRouting` +1 `"hosts": "hosts"`。
-5. `Localizable.xcstrings`：0.3 键表纯追加（**24 键定稿 → 门 178**）；键序字母落位；往返字节级核验。
+5. `Localizable.xcstrings`：0.3 键表纯追加（**23 键定稿 → 门 177**）；键序字母落位；往返字节级核验。
 6. `SmokeUITests.swift`：+1 冒烟 `HANDBAR_OPEN_HOSTS`（只写不跑，沿 :251–274 先例；签名元素 =
    en/zh 静态文本或按钮 + 窗口标题 `Hosts Editor`/`Hosts 编辑` 双谓词）。
 
 **门（全绿才收）**：
 - `xcodebuild build` + `build-for-testing` SUCCEEDED 零 warning
-- `python3 scripts/check_localization.py ...` → **`OK: 178`**
+- `python3 scripts/check_localization.py ...` → **`OK: 177`**
 - xcstrings 往返零漂移（纯追加）
 - 全量 KitTests 安静协议（settle ≥240s + 前台低产出 + 不带显式 timeout）→
   **275 executed / 1 skipped / 0 failures**（N10）
