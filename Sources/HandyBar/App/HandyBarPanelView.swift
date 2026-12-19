@@ -94,14 +94,13 @@ struct HandyBarPanelView: View {
     ]
 
     /// Tap action for available module rows: open the module's window and
-    /// front it (LSUIElement apps don't come to the front on their own).
+    /// hard-front it (LSUIElement activation can be refused — see ModuleWindow).
     /// Modules without a routed window tap to nothing.
     private func onTap(for module: ToolModule) -> (() -> Void)? {
         guard module.availability == .available,
               let windowID = Self.moduleWindowRouting[module.id] else { return nil }
         return {
-            openWindow(id: windowID)
-            NSApp.activate(ignoringOtherApps: true)
+            ModuleWindow.open(id: windowID, via: openWindow)
         }
     }
 }

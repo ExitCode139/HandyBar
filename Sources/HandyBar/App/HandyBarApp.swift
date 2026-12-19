@@ -226,40 +226,31 @@ struct MenuBarLabelView: View {
             let environment = ProcessInfo.processInfo.environment
             if environment["HANDBAR_OPEN_UPSCALER"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_UPSCALER=1 — opening the upscaler window at launch")
-                openWindow(id: "upscaler")
-                // LSUIElement apps don't front on their own; without this the
-                // window can open behind other apps (known risk point).
-                NSApp.activate(ignoringOtherApps: true)
+                ModuleWindow.open(id: "upscaler", via: openWindow)
             }
             if environment["HANDBAR_OPEN_AWAKE"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_AWAKE=1 — opening the awake window at launch")
-                openWindow(id: "awake")
-                NSApp.activate(ignoringOtherApps: true)
+                ModuleWindow.open(id: "awake", via: openWindow)
             }
             if environment["HANDBAR_OPEN_COLORPICKER"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_COLORPICKER=1 — opening the color-picker window at launch")
-                openWindow(id: "color-picker")
-                NSApp.activate(ignoringOtherApps: true)
+                ModuleWindow.open(id: "color-picker", via: openWindow)
             }
             if environment["HANDBAR_OPEN_POWEROCR"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_POWEROCR=1 — opening the power-ocr window at launch")
-                openWindow(id: "power-ocr")
-                NSApp.activate(ignoringOtherApps: true)
+                ModuleWindow.open(id: "power-ocr", via: openWindow)
             }
             if environment["HANDBAR_OPEN_POWERRENAME"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_POWERRENAME=1 — opening the power-rename window at launch")
-                openWindow(id: "power-rename")
-                NSApp.activate(ignoringOtherApps: true)
+                ModuleWindow.open(id: "power-rename", via: openWindow)
             }
             if environment["HANDBAR_OPEN_IMAGERESIZER"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_IMAGERESIZER=1 — opening the image-resizer window at launch")
-                openWindow(id: "image-resizer")
-                NSApp.activate(ignoringOtherApps: true)
+                ModuleWindow.open(id: "image-resizer", via: openWindow)
             }
             if environment["HANDBAR_OPEN_LIGHTSWITCH"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_LIGHTSWITCH=1 — opening the light-switch window at launch")
-                openWindow(id: "light-switch")
-                NSApp.activate(ignoringOtherApps: true)
+                ModuleWindow.open(id: "light-switch", via: openWindow)
             }
         }
     }
