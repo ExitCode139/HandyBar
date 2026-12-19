@@ -2,4 +2,4 @@
    zh-Hans 翻译。en 本体在 project.yml（INFOPLIST_KEY_NSAppleEventsUsageDescription，
    XcodeGen 生成 Info.plist 时写入）。T3 spike 已实证：XcodeGen 对 sources 内
    .lproj 目录的处理成立（bundle 含编译 InfoPlist.strings）。 */
-"NSAppleEventsUsageDescription" = "HandyBar 通过控制系统事件（System Events）切换您的 macOS 外观（深色/浅色/自动）。";
+"NSAppleEventsUsageDescription" = "HandyBar 通过控制系统事件（System Events）切换您的 macOS 外观（深色/浅色）。";

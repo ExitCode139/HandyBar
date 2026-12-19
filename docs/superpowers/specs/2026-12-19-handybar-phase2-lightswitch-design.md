@@ -126,9 +126,9 @@ LightSwitchController.swift   状态机（@MainActor，沿 AwakeController 先�
 - L3：NSAppleScript 在 @MainActor 同步执行，首次 TCC 弹框期间主线程阻塞至用户
   响应或 AE 超时（系统弹框前台可交互，超时后如实报错，无挂死）；异步化留后续
   迭代候选。
-- L4：usage description 文案含「auto」（dark/light/auto），而 v1 写路径无 auto
-  （J1）——现状如实记录；措辞是否收窄 "(dark/light)" 待 owner 裁决（终审
-  Minor 2，不阻塞 merge）。
+- L4（已裁决 · owner 2026-12-19）：usage description 文案收窄为 "(dark/light)"——
+  授权框如实描述 v1 写能力（J1 无 auto；读路径可显 auto 见 L1）。原文含 auto，
+  en/zh 本体已同步收窄（收口 commit）。
 
 ## 9. Owner GUI 验收清单（合并前，沿先例）
 
