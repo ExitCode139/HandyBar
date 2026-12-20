@@ -34,6 +34,9 @@ struct HandyBarApp: App {
     // HostsBackupStore（备份目录默认）。
     @StateObject private var hosts = HostsController(engine: SystemHostsEngine(),
                                                      backupStore: HostsBackupStore())
+    // MouseUtils 会话（Phase 3 ⑪，P10/P11）：app 生命周期持有者——⌥⇧M 全局
+    // 热键 + 涟漪 presenter；关窗不断言/不清状态（热键与窗内按钮同一动作）。
+    @StateObject private var mouseUtils = MouseUtilsSession()
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -185,6 +188,15 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 420, height: 520)
 
+        // The standalone Mouse Utils window（Phase 3 ⑪）：查找鼠标主窗口——
+        // 描述 / 查找按钮 / 热键提示三行（P13）。session 经 environmentObject
+        // 注入（P12，LightSwitch scene 先例形态）；360×220（P12 钉值）。
+        Window(LocalizedStringKey("window.mouse-utils.title"), id: "mouse-utils") {
+            MouseUtilsWindowView()
+                .environmentObject(mouseUtils)
+        }
+        .defaultSize(width: 360, height: 220)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -219,8 +231,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// color-picker palette window, `HANDBAR_OPEN_POWEROCR=1` for the PowerOCR
 /// text-history window, `HANDBAR_OPEN_POWERRENAME=1` for the PowerRename
 /// window, `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window,
-/// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window, and
-/// `HANDBAR_OPEN_HOSTS=1` for the Hosts window —
+/// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window,
+/// `HANDBAR_OPEN_HOSTS=1` for the Hosts window, and
+/// `HANDBAR_OPEN_MOUSE_UTILS=1` for the Mouse Utils window —
 /// for UI tests and direct dev access, bypassing the "XCUITest can't click
 /// the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
@@ -274,6 +287,10 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_HOSTS"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_HOSTS=1 — opening the hosts window at launch")
                 ModuleWindow.open(id: "hosts", via: openWindow)
+            }
+            if environment["HANDBAR_OPEN_MOUSE_UTILS"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_MOUSE_UTILS=1 — opening the mouse-utils window at launch")
+                ModuleWindow.open(id: "mouse-utils", via: openWindow)
             }
         }
     }

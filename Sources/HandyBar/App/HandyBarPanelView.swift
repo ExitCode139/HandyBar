@@ -92,6 +92,7 @@ struct HandyBarPanelView: View {
         "image-resizer": "image-resizer",
         "light-switch": "light-switch",
         "hosts": "hosts",
+        "mouse-utils": "mouse-utils",
     ]
 
     /// Tap action for available module rows: open the module's window and

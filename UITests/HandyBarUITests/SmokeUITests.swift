@@ -305,6 +305,34 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "hosts window title missing")
     }
 
+    // MARK: - Mouse Utils window launch hook（Phase 3 ⑪ Task 3）
+
+    /// `HANDBAR_OPEN_MOUSE_UTILS=1` opens the standalone Mouse Utils window at
+    /// launch（与 HANDBAR_OPEN_HOSTS 对称；XCUITest 无法点菜单栏图标的既知
+    /// 限制，钩子绕过该限制；执行环境同既有 UI 套件——owner GUI 会话人工
+    /// 验收，只写不跑）。
+    func test_launch_hook_opens_mouseutils_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_MOUSE_UTILS"] = "1"
+        app.launch()
+
+        // Signature element: the find button — always rendered (the window
+        // content is static: description / button / hotkey hint, P13).
+        let find = app.buttons["Find my mouse"]
+        let findZh = app.buttons["查找鼠标"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [find, findZh], timeout: 15),
+            "mouse-utils window did not open via HANDBAR_OPEN_MOUSE_UTILS=1"
+        )
+
+        // Window title matches the approved spec (en / zh-Hans).
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'Mouse Utils' OR title == '鼠标工具'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "mouse-utils window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because

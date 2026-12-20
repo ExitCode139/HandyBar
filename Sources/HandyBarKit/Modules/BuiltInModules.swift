@@ -4,8 +4,8 @@ import Foundation
 public enum BuiltInModules {
     /// `image-upscaler` is the v1 anchor (available, phase 1); `awake`,
     /// `color-picker`, `power-ocr`, `power-rename`, `image-resizer`,
-    /// `light-switch` and `hosts` are available (phase 2) — Phase 2 ships
-    /// complete (8 modules, all available).
+    /// `light-switch` and `hosts` are available (phase 2); `mouse-utils`
+    /// joins the roster (phase 3) — Phase 3 opens (9 modules, all available).
     public static let all: [ToolModule] = [
         ImageUpscalerModule(),
         AwakeModule(),
@@ -15,6 +15,7 @@ public enum BuiltInModules {
         PowerOCRModule(),
         LightSwitchModule(),
         HostsModule(),
+        MouseUtilsModule(),
     ]
 }
 
@@ -79,5 +80,13 @@ struct HostsModule: ToolModule {
     var titleKey: String { "module.hosts.title" }
     var category: ModuleCategory { .utilities }
     var roadmapPhase: Int { 2 }
+    var availability: ModuleAvailability { .available }
+}
+
+struct MouseUtilsModule: ToolModule {
+    var id: String { "mouse-utils" }
+    var titleKey: String { "module.mouse-utils.title" }
+    var category: ModuleCategory { .utilities }
+    var roadmapPhase: Int { 3 }
     var availability: ModuleAvailability { .available }
 }

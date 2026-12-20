@@ -1576,6 +1576,24 @@
         }
       }
     },
+    "module.mouse-utils.title" : {
+      "comment" : "Title of the Mouse Utils module row in the main panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mouse Utils"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鼠标工具"
+          }
+        }
+      }
+    },
     "module.power-ocr.title" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1606,6 +1624,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "批量重命名"
+          }
+        }
+      }
+    },
+    "mouseutils.action.find" : {
+      "comment" : "Button that shows the ripple highlight at the current cursor position.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find my mouse"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找鼠标"
+          }
+        }
+      }
+    },
+    "mouseutils.description" : {
+      "comment" : "One-line description of what the module does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlights your cursor when you've lost it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到鼠标时，一键高亮光标位置。"
+          }
+        }
+      }
+    },
+    "mouseutils.hint.hotkey" : {
+      "comment" : "Hint that the global hotkey can also trigger the highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also press ⌥⇧M anywhere."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也可以随时按 ⌥⇧M 查找鼠标。"
           }
         }
       }
@@ -3063,6 +3135,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "\u6df1\u6d45\u8272\u5207\u6362"
+          }
+        }
+      }
+    },
+    "window.mouse-utils.title" : {
+      "comment" : "Title of the standalone Mouse Utils window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mouse Utils"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鼠标工具"
           }
         }
       }

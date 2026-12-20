@@ -34,8 +34,12 @@ final class ModuleRegistryTests: XCTestCase {
         let h = ModuleRegistry(modules: BuiltInModules.all).module(id: "hosts")
         XCTAssertEqual(h?.availability, .available); XCTAssertEqual(h?.roadmapPhase, 2)
     }
+    func test_mouseutils_is_available_phase3() {
+        let m = ModuleRegistry(modules: BuiltInModules.all).module(id: "mouse-utils")
+        XCTAssertEqual(m?.availability, .available); XCTAssertEqual(m?.roadmapPhase, 3)
+    }
     func test_no_planned_modules_remain() {
-        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 2 收官——8 模块全入册）。
+        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 3 开篇——9 模块，不变量仍全 available）。
         for module in BuiltInModules.all {
             XCTAssertEqual(module.availability, .available, module.id)
         }
