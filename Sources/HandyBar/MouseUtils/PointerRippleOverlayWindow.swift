@@ -54,8 +54,9 @@ final class PointerRippleOverlayWindow: NSPanel {
 
 // MARK: - 涟漪环容器视图
 
-/// 涟漪环容器视图（T2）：覆盖窗 contentView——三环共圆心（窗中心），每环按 P6 =
-/// 黑 2.5pt 描边容器 + 白 1pt 内衬子层；`startAnimation()` 按 P5 跑三环 staggered
+/// 涟漪环容器视图（T2）：覆盖窗 contentView——三环共圆心（窗中心），每环 =
+/// 彩虹色板描边容器（裁决② v1.1：#FF453A/#34C759/#AF52DE 按环 index）+ 白 1pt
+/// 内衬子层（黑外描边已移除）；`startAnimation()` 按 P5 跑三环 staggered
 /// 动画（stagger 0.2s、duration 1.0s → 总时长 1.4s）。
 ///
 /// stagger 可见性机制：每环 layer 的**模型 opacity = 0**——beginTime 之前动画未启动，
@@ -64,13 +65,22 @@ final class PointerRippleOverlayWindow: NSPanel {
 /// 回模型值（不可见）。三环依次涌现、各自扩散消隐——涟漪观感（P5：环基径 = P1，
 /// scale 1.0 时满径）。
 ///
-/// 缩放动画作用于环容器 layer，白子层随动、描边随 scale 视觉收窄（P6 钉值：涟漪
-/// 观感，可接受）。
+/// 缩放动画作用于环容器 layer，白子层随动、描边随 scale 视觉收窄（P6 几何钉值
+/// ——inset 0.75/同 cornerRadius——不变，描边色见裁决② v1.1；涟漪观感，可接受）。
 final class RippleRingContainerView: NSView {
     /// P5：3 环；每环 duration 1.0s；stagger 0.2s（beginTime = now + 0 / 0.2 / 0.4）。
     static let ringCount = 3
     static let stagger: CFTimeInterval = 0.2
     static let duration: CFTimeInterval = 1.0
+
+    /// 裁决② v1.1（owner 2026-12-20 修订）：彩虹色板——光谱弧红橙/绿/紫，固定 sRGB 值
+    /// （中深饱和度 = 深浅壁纸皆可读；禁动态色 .cgColor 解析坑，controller 裁决）。
+    /// 不变量：ringPalette.count == ringCount（buildRings 按 index 取色）。
+    static let ringPalette: [NSColor] = [
+        NSColor(srgbRed: 1.000, green: 0.271, blue: 0.227, alpha: 1.0),  // #FF453A 红橙
+        NSColor(srgbRed: 0.204, green: 0.780, blue: 0.349, alpha: 1.0),  // #34C759 绿
+        NSColor(srgbRed: 0.686, green: 0.322, blue: 0.871, alpha: 1.0),  // #AF52DE 紫
+    ]
 
     private var rings: [NSView] = []
 
@@ -112,17 +122,17 @@ final class RippleRingContainerView: NSView {
 
     // MARK: 私有
 
-    /// 建三环（P6 双描边：黑 2.5pt 底 + 白 1pt 面——沿 drawTargetMarker 先例的视觉
-    /// 语言）：每环 = 容器 NSView（layer 黑 border 2.5pt + cornerRadius = 径/2）内嵌
+    /// 建三环（彩虹色板描边，裁决② v1.1 + 白 1pt 内衬，P6 内衬几何不变）：
+    /// 每环 = 容器 NSView（layer 彩虹色 border 按环 index 取 + cornerRadius = 径/2）内嵌
     /// 子 NSView（inset 0.75pt，白 border 1pt，同 cornerRadius）。三环同位（窗中心：
     /// 窗 160×160、环径 120 → 每边 margin 20 = P2 − P1 之差之半）。
     private func buildRings() {
         let diameter = MouseRippleGeometry.defaultRippleSize  // P1：120
         let margin = (PointerRippleOverlayWindow.sideLength - diameter) / 2  // P2：(160−120)/2 = 20
-        for _ in 0..<Self.ringCount {
+        for index in 0..<Self.ringCount {
             let ring = NSView()
             ring.wantsLayer = true
-            ring.layer?.borderColor = NSColor.black.cgColor
+            ring.layer?.borderColor = Self.ringPalette[index].cgColor
             ring.layer?.borderWidth = 2.5
             ring.layer?.cornerRadius = diameter / 2
             ring.layer?.opacity = 0  // 模型不可见——beginTime 起显现（stagger 机制，类注释）
