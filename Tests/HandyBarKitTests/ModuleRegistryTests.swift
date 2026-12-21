@@ -43,7 +43,7 @@ final class ModuleRegistryTests: XCTestCase {
         XCTAssertEqual(z?.availability, .available); XCTAssertEqual(z?.roadmapPhase, 3)
     }
     func test_no_planned_modules_remain() {
-        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 3 开篇——9 模块，不变量仍全 available）。
+        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 3 ⑬ 收官——10 模块，不变量仍全 available）。
         for module in BuiltInModules.all {
             XCTAssertEqual(module.availability, .available, module.id)
         }

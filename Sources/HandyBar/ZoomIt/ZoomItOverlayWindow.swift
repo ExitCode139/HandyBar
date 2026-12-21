@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import HandyBarKit
+import os
 
 // MARK: - 覆盖窗
 
@@ -45,6 +46,9 @@ final class ZoomItOverlayView: NSView {
 
     /// 箭头/矩形误触阈值（P8）：对角 < 2 图像像素 → 丢弃。
     private static let minAnnotationSpan: CGFloat = 2
+
+    /// 日志（M2：⌘C rep context 创建失败 → 标注静默丢失，如实记录，A1 不伪造）。
+    private static let logger = Logger(subsystem: "com.exitcode139.handybar", category: "ZoomIt")
 
     private let image: CGImage
     private let onDismiss: () -> Void
@@ -247,6 +251,13 @@ final class ZoomItOverlayView: NSView {
             setTool(.rectangle)
         case 0x31:  // 空格 → 平移模式置位（repeat 幂等置位无副作用——P8）
             isPanning = true
+            // M1：切平移即丢弃进行中笔画——否则笔画中途按空格，mouseUp 平移分支在
+            // defer{strokePoints=[]} 之前早退，残笔滞留成幽灵预览。守卫非空 → repeat
+            // 幂等（清过后为空，不再触发重绘）。
+            if !strokePoints.isEmpty {
+                strokePoints = []
+                needsDisplay = true
+            }
         default:
             super.keyDown(with: event)
         }
@@ -342,6 +353,10 @@ final class ZoomItOverlayView: NSView {
                                underlayWidth: ZoomItGeometry.annotationUnderlayLineWidth)
             }
             context.flushGraphics()
+        } else {
+            // M2：rep context 创建失败 → 标注未绘入（基图仍在，但标注丢失）——如实记录，
+            // 不伪造（A1）。
+            Self.logger.error("renderFullImage: NSGraphicsContext(bitmapImageRep:) 返回 nil，标注未绘入剪贴板图")
         }
         NSGraphicsContext.restoreGraphicsState()
         return nsImage
@@ -357,17 +372,20 @@ final class ZoomItOverlayView: NSView {
         }
     }
 
-    /// ① 冻结图——CTM 变换（imageToView 的 ctx 等价形式，T1 #8 已钉语义）：
-    /// **先** scaleBy(bounds.width/vis.width, −bounds.height/vis.height)，**后**
-    /// translateBy(−vis.minX, −vis.maxY)——CTM = S·T，device = (sx(ix − minX),
-    /// sy(iy − maxY))，即 imageToView 逐字（CGContext 变换按调用序右结合：后调用
-    /// 先作用于用户坐标）。若倒置/镜像 = 变换序错——修变换不修语义（Step 3 钉）。
+    /// ① 冻结图——CTM 把可见图像区域映射到视图 bounds 并**正立**渲染（图像顶 = 视顶）。
+    /// 朝向经离屏渲染 probe 实证（C1 修复 2026-12-21）：CGContextDrawImage 将图像 row 0
+    /// 置于目标 rect 的用户坐标 y 大端（视顶侧），而视图 y 向上、图像 y 向下——故
+    /// scaleBy 取**正** sy、translateBy y = vis.maxY − imageSize.height 一并完成图像
+    /// y-down → 视图 y-up 翻转与可见区对齐；净效果 ≡ ZoomItGeometry.imageToView（与标注层
+    /// 同朝向语义）。⚠️ 勿改回负 sy / −vis.maxY：那会令冻结图上下颠倒（C1 根因，point-
+    /// mapping probe 测不出、渲染 probe 才能抓到——修复即靠后者钉死）。
     private func drawFrozenImage() {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         context.saveGState()
         context.scaleBy(x: bounds.width / visibleImageRect.width,
-                        y: -bounds.height / visibleImageRect.height)
-        context.translateBy(x: -visibleImageRect.minX, y: -visibleImageRect.maxY)
+                        y: bounds.height / visibleImageRect.height)
+        context.translateBy(x: -visibleImageRect.minX,
+                            y: visibleImageRect.maxY - imageSize.height)
         context.draw(image, in: CGRect(origin: .zero, size: imageSize))
         context.restoreGState()
     }
