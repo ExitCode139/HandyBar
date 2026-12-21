@@ -314,38 +314,36 @@ final class ZoomItOverlayView: NSView {
 
     // MARK: ⌘C 整幅渲染（P11）
 
-    /// ⌘C 整幅渲染（P11）：**整幅图像分辨率**（NSImage size = 图像像素尺寸——非可见
-    /// 区域）：冻结图全幅 + 标注按图像坐标逐点 imageToView 绘制（线宽 = 6 图像像素，
-    /// **不乘缩放因子**）→ onCopy + 提示条「已复制」1.5s（调用方 keyDown 排程）。
-    ///
-    /// **lockFocus rep 分辨率实测记录（2026-12-21 probe）**：Retina 机上
-    /// `NSImage(size:)` + lockFocus 创建的 rep 为点尺寸 **2x** 像素（100×50 pt →
-    /// 200×100 px）——冻结图按 P11 钉值机制绘制，剪贴板 rep 相对原生像素为 2x 上采样
-    /// （内容/语义无损：整幅 + 图像坐标标注；内存 ×4）。P11 钉死此机制，如实记录，
-    /// GUI 验收评判；若需 1:1 rep 属钉值修订（另行裁决）。
+    /// ⌘C 整幅渲染（P11 + 裁决 R5）：剪贴板 rep 像素 = 冻结 CGImage 原生像素（**1:1**，
+    /// 目标短语「整幅图像分辨率」= 原生像素分辨率）。确定性路径（scale 无关；取代旧
+    /// lockFocus 路径——Retina rep = 2x 上采样，R5 裁决弃用）：NSBitmapImageRep(cgImage:)
+    /// 基 rep（含冻结图，像素 = 原生——probe 2026-12-21 4×4/2880×1800 实证）+ 标注经
+    /// NSGraphicsContext(bitmapImageRep:) 绘入 rep 像素空间。线宽 = 6/8 图像像素原值
+    /// （恒等像素空间，不乘任何因子——P11）；标注重置 = imageToView（visibleRect = 整幅）
+    /// ——probe 实证此 context y-up（内存 row 0 = 图像顶），imageToView 原样正确。
     private func renderFullImage() -> NSImage {
         let size = NSSize(width: imageSize.width, height: imageSize.height)
         let nsImage = NSImage(size: size)
-        nsImage.lockFocus()
-        defer { nsImage.unlockFocus() }
-        guard let context = NSGraphicsContext.current?.cgContext else { return nsImage }
-        // ① 冻结图全幅：图像 y 向下 → context y 向上翻转（CTM = translate(0,H) ∘
-        //    scale(1,−1)——先 translateBy 后 scaleBy，device = (x, H − y)）。
-        context.saveGState()
-        context.translateBy(x: 0, y: size.height)
-        context.scaleBy(x: 1, y: -1)
-        context.draw(image, in: CGRect(origin: .zero, size: size))
-        context.restoreGState()
-        // ② 标注：imageToView（visibleRect = 整幅）→ context 坐标；线宽 = 图像像素原值。
+        // 基 rep：冻结图原生像素（NSBitmapImageRep(cgImage:) 尺寸保持——probe 实证）。
+        let baseRep = NSBitmapImageRep(cgImage: image)
+        baseRep.size = size  // 逻辑尺寸 = 像素尺寸（P11 字面；1 pt = 1 px）
+        nsImage.addRepresentation(baseRep)
+        // 标注：imageToView（整幅）→ rep 像素坐标；线宽 = 图像像素原值（R5/P11）。
         let fullRect = CGRect(origin: .zero, size: size)
-        for annotation in annotations {
-            drawAnnotation(annotation,
-                           transform: { ZoomItGeometry.imageToView(imagePoint: $0,
-                                                                   viewSize: size,
-                                                                   visibleRect: fullRect) },
-                           lineWidth: ZoomItGeometry.annotationLineWidth,
-                           underlayWidth: ZoomItGeometry.annotationUnderlayLineWidth)
+        NSGraphicsContext.saveGraphicsState()
+        if let context = NSGraphicsContext(bitmapImageRep: baseRep) {
+            NSGraphicsContext.current = context
+            for annotation in annotations {
+                drawAnnotation(annotation,
+                               transform: { ZoomItGeometry.imageToView(imagePoint: $0,
+                                                                       viewSize: size,
+                                                                       visibleRect: fullRect) },
+                               lineWidth: ZoomItGeometry.annotationLineWidth,
+                               underlayWidth: ZoomItGeometry.annotationUnderlayLineWidth)
+            }
+            context.flushGraphics()
         }
+        NSGraphicsContext.restoreGraphicsState()
         return nsImage
     }
 
