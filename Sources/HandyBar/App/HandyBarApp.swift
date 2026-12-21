@@ -37,6 +37,9 @@ struct HandyBarApp: App {
     // MouseUtils 会话（Phase 3 ⑪，P10/P11）：app 生命周期持有者——⌥⇧M 全局
     // 热键 + 涟漪 presenter；关窗不断言/不清状态（热键与窗内按钮同一动作）。
     @StateObject private var mouseUtils = MouseUtilsSession()
+    // ZoomIt 会话（Phase 3 ⑬，P14）：app 生命周期持有者——⌥⇧Z 全局热键 +
+    // 冻结覆盖窗；关窗不断言（热键与窗内按钮同一动作）。
+    @StateObject private var zoomIt = ZoomItSession()
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -197,6 +200,15 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 360, height: 220)
 
+        // The standalone ZoomIt window（Phase 3 ⑬）：启动放大主窗口——描述 /
+        // 放大按钮 / 热键提示三行（P13）。session 经 environmentObject 注入
+        // （P13，LightSwitch scene 先例形态）；360×220（与 mouse-utils 同量级）。
+        Window(LocalizedStringKey("window.zoomit.title"), id: "zoomit") {
+            ZoomItWindowView()
+                .environmentObject(zoomIt)
+        }
+        .defaultSize(width: 360, height: 220)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -232,8 +244,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// text-history window, `HANDBAR_OPEN_POWERRENAME=1` for the PowerRename
 /// window, `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window,
 /// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window,
-/// `HANDBAR_OPEN_HOSTS=1` for the Hosts window, and
-/// `HANDBAR_OPEN_MOUSE_UTILS=1` for the Mouse Utils window —
+/// `HANDBAR_OPEN_HOSTS=1` for the Hosts window,
+/// `HANDBAR_OPEN_MOUSE_UTILS=1` for the Mouse Utils window, and
+/// `HANDBAR_OPEN_ZOOMIT=1` for the ZoomIt window —
 /// for UI tests and direct dev access, bypassing the "XCUITest can't click
 /// the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
@@ -291,6 +304,10 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_MOUSE_UTILS"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_MOUSE_UTILS=1 — opening the mouse-utils window at launch")
                 ModuleWindow.open(id: "mouse-utils", via: openWindow)
+            }
+            if environment["HANDBAR_OPEN_ZOOMIT"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_ZOOMIT=1 — opening the zoomit window at launch")
+                ModuleWindow.open(id: "zoomit", via: openWindow)
             }
         }
     }

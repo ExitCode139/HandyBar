@@ -93,6 +93,7 @@ struct HandyBarPanelView: View {
         "light-switch": "light-switch",
         "hosts": "hosts",
         "mouse-utils": "mouse-utils",
+        "zoomit": "zoomit",
     ]
 
     /// Tap action for available module rows: open the module's window and

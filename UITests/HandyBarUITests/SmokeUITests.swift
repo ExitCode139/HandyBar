@@ -333,6 +333,35 @@ final class SmokeUITests: XCTestCase {
         XCTAssertTrue(titled.waitForExistence(timeout: 5), "mouse-utils window title missing")
     }
 
+    // MARK: - ZoomIt window launch hook（Phase 3 ⑬ Task 3）
+
+    /// `HANDBAR_OPEN_ZOOMIT=1` opens the standalone ZoomIt window at launch
+    /// （与 HANDBAR_OPEN_MOUSE_UTILS 对称；XCUITest 无法点菜单栏图标的既知
+    /// 限制，钩子绕过该限制；执行环境同既有 UI 套件——owner GUI 会话人工
+    /// 验收，只写不跑）。
+    func test_launch_hook_opens_zoomit_window() throws {
+        let app = XCUIApplication()
+        app.launchEnvironment["AppleLanguages"] = "(en)"
+        app.launchEnvironment["HANDBAR_OPEN_ZOOMIT"] = "1"
+        app.launch()
+
+        // Signature element: the start-zoom button — always rendered (the
+        // window content is static: description / button / hotkey hint, P13).
+        let start = app.buttons["Start zoom"]
+        let startZh = app.buttons["开始放大"]
+        XCTAssertTrue(
+            waitAnyExistence(of: [start, startZh], timeout: 15),
+            "zoomit window did not open via HANDBAR_OPEN_ZOOMIT=1"
+        )
+
+        // Window title: brand name ZoomIt is identical in en / zh-Hans —
+        // single predicate covers both locales.
+        let titled = app.windows
+            .matching(NSPredicate(format: "title == 'ZoomIt'"))
+            .firstMatch
+        XCTAssertTrue(titled.waitForExistence(timeout: 5), "zoomit window title missing")
+    }
+
     // MARK: - Helpers
 
     /// Launches the app with English forced (carry-over #1 preference). Because

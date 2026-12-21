@@ -38,6 +38,10 @@ final class ModuleRegistryTests: XCTestCase {
         let m = ModuleRegistry(modules: BuiltInModules.all).module(id: "mouse-utils")
         XCTAssertEqual(m?.availability, .available); XCTAssertEqual(m?.roadmapPhase, 3)
     }
+    func test_zoomit_is_available_phase3() {
+        let z = ModuleRegistry(modules: BuiltInModules.all).module(id: "zoomit")
+        XCTAssertEqual(z?.availability, .available); XCTAssertEqual(z?.roadmapPhase, 3)
+    }
     func test_no_planned_modules_remain() {
         // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 3 开篇——9 模块，不变量仍全 available）。
         for module in BuiltInModules.all {

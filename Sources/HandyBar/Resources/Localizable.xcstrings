@@ -1628,6 +1628,24 @@
         }
       }
     },
+    "module.zoomit.title" : {
+      "comment" : "Title of the ZoomIt module row in the main panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoomIt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoomIt"
+          }
+        }
+      }
+    },
     "mouseutils.action.find" : {
       "comment" : "Button that shows the ripple highlight at the current cursor position.",
       "extractionState" : "manual",
@@ -3206,6 +3224,168 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片放大"
+          }
+        }
+      }
+    },
+    "window.zoomit.title" : {
+      "comment" : "Title of the standalone ZoomIt window.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoomIt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZoomIt"
+          }
+        }
+      }
+    },
+    "zoomit.action.start" : {
+      "comment" : "Button that starts the zoom overlay.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start zoom"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始放大"
+          }
+        }
+      }
+    },
+    "zoomit.copied" : {
+      "comment" : "Feedback shown after copying the annotated screen to the clipboard.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied to clipboard"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制到剪贴板"
+          }
+        }
+      }
+    },
+    "zoomit.description" : {
+      "comment" : "One-line description of what the module does.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freeze the screen, zoom in on your cursor, and annotate."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "冻结屏幕，放大光标区域并就地标注。"
+          }
+        }
+      }
+    },
+    "zoomit.hint.bar" : {
+      "comment" : "Hint bar text listing the available controls.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scroll to zoom · Space+drag to pan · 1/2/3 tool · C clear · ⌘C copy · Esc exit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "滚轮缩放 · 空格+拖拽平移 · 1/2/3 切换工具 · C 清除 · ⌘C 复制 · Esc 退出"
+          }
+        }
+      }
+    },
+    "zoomit.hint.hotkey" : {
+      "comment" : "Hint that the global hotkey can also start the zoom.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can also press ⌥⇧Z anywhere."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "也可以随时按 ⌥⇧Z 放大。"
+          }
+        }
+      }
+    },
+    "zoomit.tool.arrow" : {
+      "comment" : "Name of the arrow annotation tool.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "箭头"
+          }
+        }
+      }
+    },
+    "zoomit.tool.pen" : {
+      "comment" : "Name of the pen annotation tool.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画笔"
+          }
+        }
+      }
+    },
+    "zoomit.tool.rect" : {
+      "comment" : "Name of the rectangle annotation tool.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rectangle"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矩形"
           }
         }
       }
