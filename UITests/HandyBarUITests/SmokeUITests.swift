@@ -39,7 +39,7 @@ final class SmokeUITests: XCTestCase {
         let panel = app.windows.firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "panel window did not open")
 
-        // Pinned v1 anchor row, pinned at the top of the panel.
+        // Pinned v1 anchor cell, pinned at the top of the panel.
         let upscaler = panel.staticTexts["Image Upscaler"]
         let upscalerZh = panel.staticTexts["图片放大器"]
         XCTAssertTrue(
