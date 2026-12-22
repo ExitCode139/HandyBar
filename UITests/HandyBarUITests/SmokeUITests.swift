@@ -1,10 +1,11 @@
 import XCTest
 
 /// Phase 0 UI smoke + Task 9 launch-hook case: launch the shell, open the
-/// MenuBarExtra panel, and assert the v1 anchor row plus the planned-module
-/// roadmap tags render (approved mockup, screen 1). Also verifies the footer
-/// 「设置…」 row opens Settings, and that `HANDBAR_OPEN_UPSCALER=1` opens the
-/// standalone upscaler window at launch.
+/// MenuBarExtra panel, and assert all 10 available modules' bilingual labels
+/// render in the 4-column SF Symbols icon grid (grid redesign 2026-12-21;
+/// planned-cell — greyed + phase-tag — assertions are a TODO for ⑭⑮). Also
+/// verifies the footer 「设置…」 row opens Settings, and that
+/// `HANDBAR_OPEN_UPSCALER=1` opens the standalone upscaler window at launch.
 ///
 /// NOTE (task-6 carry-over #1/#2/#3): this suite could NOT be executed in the
 /// build environment — macOS refused to launch the XCUITest runner
@@ -22,7 +23,16 @@ final class SmokeUITests: XCTestCase {
 
     // MARK: - Panel contents
 
-    func test_panel_lists_upscaler_and_planned_modules() throws {
+    /// Module area renders as a 4-column SF Symbols icon grid (panel width
+    /// 360, grid redesign 2026-12-21): every available module is one cell
+    /// whose label is `Text(LocalizedStringKey(module.titleKey))` →
+    /// `staticTexts`-locatable. All 10 modules became available at ⑬ 收官,
+    /// so no planned rows remain — the old "at least one Phase 2 tag"
+    /// assertion was obsolete and is replaced by full-grid label coverage.
+    ///
+    /// TODO (⑭⑮): when the next-phase modules ship, add the planned-cell
+    /// assertions here (dimmed cell + `Phase N` corner tag).
+    func test_panel_grid_lists_all_available_modules() throws {
         let app = launchApp()
         openPanel(from: app)
 
@@ -37,13 +47,25 @@ final class SmokeUITests: XCTestCase {
             "Image Upscaler row missing from panel"
         )
 
-        // At least one planned row carries a `Phase 2` roadmap tag.
-        let phaseTag = panel.staticTexts["Phase 2"]
-        let phaseTagZh = panel.staticTexts["第 2 阶段"]
-        XCTAssertTrue(
-            waitAnyExistence(of: [phaseTag, phaseTagZh], timeout: 5),
-            "expected at least one planned row tagged Phase 2"
-        )
+        // The other 9 available modules' bilingual labels (en / zh-Hans pairs
+        // verbatim from Localizable.xcstrings `module.*.title`).
+        let moduleLabels: [(en: String, zh: String)] = [
+            ("Awake", "保持唤醒"),
+            ("Color Picker", "取色器"),
+            ("Power Rename", "批量重命名"),
+            ("Image Resizer", "图片缩小"),
+            ("Power OCR", "文字识别"),
+            ("Light Switch", "深浅色切换"),
+            ("Hosts Editor", "Hosts 编辑"),
+            ("Mouse Utils", "鼠标工具"),
+            ("ZoomIt", "ZoomIt"),
+        ]
+        for (en, zh) in moduleLabels {
+            XCTAssertTrue(
+                waitAnyExistence(of: [panel.staticTexts[en], panel.staticTexts[zh]], timeout: 5),
+                "module label missing from panel grid: \(en) / \(zh)"
+            )
+        }
     }
 
     // MARK: - Settings reopen (carry-over #3)
