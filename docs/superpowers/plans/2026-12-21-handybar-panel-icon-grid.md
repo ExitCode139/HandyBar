@@ -15,7 +15,7 @@
 - macOS 15.0；SwiftUI；面板 = `MenuBarExtra(isInserted:)` + `.menuBarExtraStyle(.window)`，内容 `HandyBarPanelView`
 - **Kit 层零改动**：`ToolModule` 协议不动；图标映射放 app 层（设计 §5.2）
 - 双语文案 en + zh-Hans；**预期零新增本地化键**（复用 `module.*.title` / `panel.settings` / `panel.check-for-updates` / `panel.quit` / `panel.phase.tag`）；`category.*.title` 键面板不再使用但保留（check_localization 只查缺译不查 unused，已核实）
-- 本地化门：`python3 scripts/check_localization.py` → exit 0，`OK: 192 key(s), ...`，且 `git diff --stat` 对 xcstrings 为空
+- 本地化门：`python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings` → exit 0，`OK: 192 key(s), ...`，且 `git diff --stat` 对 xcstrings 为空（脚本要求显式路径参数，裸跑 = exit 2——2026-12-21 T1 评审勘误）
 - 构建门：`xcodebuild -project HandyBar.xcodeproj -scheme HandyBar -configuration Debug build CODE_SIGNING_ALLOWED=NO` → SUCCEEDED；真实 warning 数 = 输出中 `grep -cE '\.swift:[0-9]+:[0-9]+: warning:'` = 基线 **3**（delta 0）
 - 全量门（回归保险，预期零变动）：`xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO` → **293 executed / 1 skipped / 0 failures**
 - **高度自适应必须用非 lazy 容器**（VStack/HStack 分块）：R1 先例（2026-12-18 auto-height 设计）= lazy 容器（List）首过理想高度不稳 → 首点裁剪。禁用 LazyVGrid/List 承载网格
@@ -113,7 +113,7 @@ Expected: `** BUILD SUCCEEDED **`；`... | grep -cE '\.swift:[0-9]+:[0-9]+: warn
 
 - [ ] **Step 3: 本地化门**
 
-Run: `python3 scripts/check_localization.py && git diff --stat Sources/HandyBar/Resources/Localizable.xcstrings`
+Run: `python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings && git diff --stat Sources/HandyBar/Resources/Localizable.xcstrings`
 Expected: `OK: 192 key(s), ...` exit 0；xcstrings diff 为空（零新增键；若意外新增 = 偏离设计 §5，停下来呈报）
 
 - [ ] **Step 4: 全量回归门**
