@@ -152,7 +152,7 @@ struct ModuleGridCellView: View {
             // Template rendering: the icon follows the primary content color
             // (light/dark adaptive), no hardcoded color.
             Image(systemName: Self.moduleIcons[module.id] ?? Self.fallbackIcon)
-                .font(.system(size: 26))
+                .font(.system(size: 22))
             Text(LocalizedStringKey(module.titleKey))
                 .font(.system(size: 11.5))
                 .multilineTextAlignment(.center)
