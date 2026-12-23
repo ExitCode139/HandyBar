@@ -47,8 +47,8 @@ struct HandyBarPanelView: View {
         // non-lazy `VStack`/`HStack` rows (R1 precedent) for the same reason.
         // If the first click ever clips or the panel mis-sizes (R1), fall back
         // to row-count height estimation (design J3, plan B).
-        // Width 360: 4-column icon grid (owner-approved, design 2026-12-21).
-        .frame(width: 360)
+        // Width 340: 4-column icon grid (owner-approved, design 2026-12-21; density tune 2026-12-22).
+        .frame(width: 340)
         .frame(maxHeight: 520)
     }
 
@@ -72,9 +72,9 @@ struct HandyBarPanelView: View {
     /// Short rows are padded with `Color.clear` placeholders so every slot
     /// stays exactly 1/4 width.
     private var moduleGrid: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             ForEach(Array(moduleRows.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     ForEach(row, id: \.id) { module in
                         ModuleGridCellView(module: module, onTap: onTap(for: module))
                     }
@@ -152,16 +152,16 @@ struct ModuleGridCellView: View {
             // Template rendering: the icon follows the primary content color
             // (light/dark adaptive), no hardcoded color.
             Image(systemName: Self.moduleIcons[module.id] ?? Self.fallbackIcon)
-                .font(.system(size: 22))
+                .font(.system(size: 14))
             Text(LocalizedStringKey(module.titleKey))
-                .font(.system(size: 11.5))
+                .font(.system(size: 10.5))
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
-                .frame(height: 28)
+                .frame(height: 24)
         }
         .opacity(isPlanned ? 0.4 : 1)
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
         .background(
             RoundedRectangle(cornerRadius: 6)
                 .fill(isHovering && !isPlanned ? Color.secondary.opacity(0.15) : .clear)
