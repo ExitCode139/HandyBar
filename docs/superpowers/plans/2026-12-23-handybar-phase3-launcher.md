@@ -45,7 +45,7 @@
 4. 分数 = base×q.count + prefix + run×对数 + boundary×次数 + exact；全 nil 分支除外。
 5. `rank`：`limit <= 0 → []`；compactMap score 去 nil → sorted（分数降序，平票 `name(lhs) < name(rhs)` 升序）→ prefix(limit) → 保原元素。
 
-- [ ] **Step 1: RED——写 `LauncherFuzzyTests.swift`（12 测试，全部断言精确整数/精确序列）**
+- [x] **Step 1: RED——写 `LauncherFuzzyTests.swift`（12 测试，全部断言精确整数/精确序列）**
 
 ```swift
 import XCTest
@@ -116,12 +116,12 @@ final class LauncherFuzzyTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 跑测试确认 RED**
+- [x] **Step 2: 跑测试确认 RED**
 
 Run: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests/LauncherFuzzyTests CODE_SIGNING_ALLOWED=NO 2>&1 | tail -5`（沿 ZoomIt/MouseUtils 先例——`HandyBarKit` scheme 无 test action，必须走 `HandyBar` scheme + `-only-testing`）
 Expected: 编译失败（LauncherFuzzy 不存在）或 12 测试全红。
 
-- [ ] **Step 3: GREEN——实现 `Sources/HandyBarKit/Launcher/LauncherFuzzy.swift`**
+- [x] **Step 3: GREEN——实现 `Sources/HandyBarKit/Launcher/LauncherFuzzy.swift`**
 
 ```swift
 import Foundation
@@ -194,11 +194,11 @@ public enum LauncherFuzzy {
 }
 ```
 
-- [ ] **Step 4: 跑测试确认 GREEN**
+- [x] **Step 4: 跑测试确认 GREEN**
 
 Run: 同 Step 2。Expected: 12 tests passed, 0 failures。
 
-- [ ] **Step 5: RED→GREEN——`LauncherModule` 注册**
+- [x] **Step 5: RED→GREEN——`LauncherModule` 注册**
 
 `ModuleRegistryTests.swift` 追加（沿 test_zoomit 形态）：
 
@@ -226,12 +226,12 @@ struct LauncherModule: ToolModule {
 }
 ```
 
-- [ ] **Step 6: 全量 Kit 测试**
+- [x] **Step 6: 全量 Kit 测试**
 
 Run: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Executed|failed" | tail -3`
 Expected: **306 executed, 1 skipped, 0 failures**（293 + 13；CoreML 环境性用例异常按先例记录）。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 `git add Sources/HandyBarKit/Launcher/LauncherFuzzy.swift Tests/HandyBarKitTests/LauncherFuzzyTests.swift Sources/HandyBarKit/Modules/BuiltInModules.swift Tests/HandyBarKitTests/ModuleRegistryTests.swift`
 → `feat(kit): ⑭ launcher 模糊评分 + 模块注册（TDD，13 测）`
@@ -248,7 +248,7 @@ Expected: **306 executed, 1 skipped, 0 failures**（293 + 13；CoreML 环境性�
 
 **面板窗（沿 ZoomItOverlayWindow 先例三 override）：** `canBecomeKey = true` / `canBecomeMain = false` / `hidesOnDeactivate = false`（getter/setter 双写形态）；level `.floating`；session 创建一次复用；`windowDidResignKey → hide()`（点外收起）。
 
-- [ ] **Step 1: `LauncherAppIndex.swift`**
+- [x] **Step 1: `LauncherAppIndex.swift`**
 
 ```swift
 import Foundation
@@ -296,7 +296,7 @@ enum LauncherAppIndex {
 }
 ```
 
-- [ ] **Step 2: `LauncherPanelWindow.swift`——NSPanel subclass + SwiftUI 内容**
+- [x] **Step 2: `LauncherPanelWindow.swift`——NSPanel subclass + SwiftUI 内容**
 
 ```swift
 import AppKit
@@ -324,7 +324,7 @@ final class LauncherPanelWindow: NSPanel {
 - 键处理（容器级，macOS 14+ API）：`.onKeyPress(.upArrow) { launcher.moveSelection(-1); return .handled }`、`.downArrow` +1、`.return` → `launcher.launchSelected()`、`.escape` → `launcher.hide()`。**已知风险（plan B）**：若 TextField 吞掉 return/escape，改 `TextField.onSubmit` + 视图级 esc 处理；GUI 验收第 7 项核实。
 - 自动聚焦：`.onAppear { focusSearch() }` + `.onChange(of: launcher.showCount) { _, _ in focusSearch() }`（面板复用，onAppear 不重触发——showCount 每次 show 递增）。
 
-- [ ] **Step 3: `LauncherSession.swift`**
+- [x] **Step 3: `LauncherSession.swift`**
 
 ```swift
 import AppKit
@@ -472,7 +472,7 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
 }
 ```
 
-- [ ] **Step 4: xcstrings +4 键（手动 JSON 插入，字母序位；en + zh-Hans 双份）**
+- [x] **Step 4: xcstrings +4 键（手动 JSON 插入，字母序位；en + zh-Hans 双份）**
 
 | 键 | en | zh-Hans |
 |---|---|---|
@@ -483,13 +483,13 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
 
 每键形态沿现有键：`{"localizations": {"en": {"stringUnit": {"state": "translated", "value": "..."}}, "zh-Hans": {...}}}`。设计 §6 列 3 键，**计划钉 +1**（`launcher.empty-query`——设计 §5「空查询提示文案」的本地化遗漏，controller 裁决补键）。
 
-- [ ] **Step 5: 三门**
+- [x] **Step 5: 三门**
 
 - build: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar -configuration Debug build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -3` → **BUILD SUCCEEDED**（注意：T2 后 session/panel 尚未接线，LauncherSession 无引用方——仅编译验证，无 dead-code warning 预期；若有按 warning 处理）
 - localization: `python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings` → `OK: 196 key(s)` exit 0
 - Kit 全量：沿 Task 1 Step 6（306/1S/0F，app 层不动 Kit）
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 `git add Sources/HandyBar/Launcher/ Sources/HandyBar/Resources/Localizable.xcstrings`
 → `feat(app): ⑭ launcher 索引/面板/会话（app 层，xcstrings +4 键）`
@@ -502,7 +502,7 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
 - Modify: `Sources/HandyBar/App/HandyBarApp.swift`
 - Modify: `Sources/HandyBar/App/HandyBarPanelView.swift`
 
-- [ ] **Step 1: `HandyBarApp.swift` 四处**
+- [x] **Step 1: `HandyBarApp.swift` 四处**
 
 1. `@StateObject`（zoomIt 之后，:42 附近）：
 
@@ -524,7 +524,7 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
 
 4. 头注释（:249 附近）补一行：`` `HANDBAR_OPEN_LAUNCHER=1` shows the launcher panel at launch ``（钩子文档同步惯例）。
 
-- [ ] **Step 2: `HandyBarPanelView.swift` 三处**
+- [x] **Step 2: `HandyBarPanelView.swift` 三处**
 
 1. `@EnvironmentObject private var launcher: LauncherSession`（updates 旁，:12）。
 2. `onTap(for:)`（:108–114）特例分支——launcher 无 Window scene，不走 moduleWindowRouting：
@@ -546,22 +546,22 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
 
 3. `ModuleGridCellView.moduleIcons`（:127–138）追加 `"launcher": "magnifyingglass",`（zoomit 之后）；fallback 注释（:139–140）更新为「⑮ add their mappings when they ship」（⑭ 已映射）。
 
-- [ ] **Step 3: 三门全量**
+- [x] **Step 3: 三门全量**
 
 - build: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar -configuration Debug build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -3` → **BUILD SUCCEEDED**，零新 warning
 - localization: 同上 → `OK: 196 key(s)` exit 0
 - Kit 全量: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Executed|failed" | tail -3` → **306 executed, 1 skipped, 0 failures**
 - 冒烟（只写不跑惯例）：`HANDBAR_OPEN_LAUNCHER=1` 钩子已接线，owner GUI 验收用。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `git add Sources/HandyBar/App/HandyBarApp.swift Sources/HandyBar/App/HandyBarPanelView.swift`
 → `feat(app): ⑭ launcher 接线（面板路由特例/钩子/environmentObject）`
 
 ## 收官（controller 自做，非子代理任务）
 
-- [ ] fresh-subagent 终审（diff `1e848a0..HEAD`，Review Focus 沿 ZoomIt 先例）
-- [ ] 设计文档状态行更新（批量豁免制 → 实施完成）+ `.planning/progress.md` 追加
+- [x] fresh-subagent 终审（diff `1e848a0..HEAD`，Review Focus 沿 ZoomIt 先例）
+- [x] 设计文档状态行更新（批量豁免制 → 实施完成）+ `.planning/progress.md` 追加
 - [ ] ff 合并 `phase3-launcher → main`（R1：不 push）
 - [ ] 下一模块分叉：⑫ Quick Look 可行性实证（ad-hoc 签名 QLGenerator 加载探针）
 
