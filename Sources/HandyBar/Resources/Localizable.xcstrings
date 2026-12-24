@@ -1329,6 +1329,60 @@
         }
       }
     },
+    "launcher.empty-query" : {
+      "comment" : "Hint shown in the launcher panel when the search field is empty.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Type an app name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "输入应用名称"
+          }
+        }
+      }
+    },
+    "launcher.no-matches" : {
+      "comment" : "Message shown when the search query matches no installed apps.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching apps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无匹配应用"
+          }
+        }
+      }
+    },
+    "launcher.search.placeholder" : {
+      "comment" : "Placeholder text of the launcher search field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search apps…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索应用…"
+          }
+        }
+      }
+    },
     "lightswitch.error.apply" : {
       "comment" : "Error shown when changing the appearance fails for a reason other than missing permission.",
       "extractionState" : "manual",
@@ -1555,6 +1609,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片放大器"
+          }
+        }
+      }
+    },
+    "module.launcher.title" : {
+      "comment" : "Title of the Launcher module row in the main panel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Launcher"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "快速启动"
           }
         }
       }
