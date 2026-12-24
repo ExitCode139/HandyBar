@@ -105,7 +105,8 @@ struct HandyBarPanelView: View {
 
     /// Tap action for available module rows: open the module's window and
     /// hard-front it (LSUIElement activation can be refused — see ModuleWindow).
-    /// Modules without a routed window tap to nothing.
+    /// Modules without a routed window tap to nothing — except ⑭ launcher,
+    /// which shows its search panel instead.
     private func onTap(for module: ToolModule) -> (() -> Void)? {
         guard module.availability == .available else { return nil }
         // ⑭ launcher：无 Window scene（面板 only）——特例直调 session.show()，
