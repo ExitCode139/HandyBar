@@ -69,10 +69,10 @@ final class LauncherFuzzyTests: XCTestCase {
         XCTAssertEqual(LauncherFuzzy.score(query: "ma", candidate: "Mail"), 75)
         XCTAssertEqual(LauncherFuzzy.score(query: "ma", candidate: "Camera"), 20)
     }
-    // 5. 边界 vs 连续（精确钉值）："a c" = 20+40+20 = 80；"abc" = 20+40+30 = 90
+    // 5. 边界 vs 连续（精确钉值）："a c" = 20+40+20 = 80（边界）；"ab"×"abc" = 20+40+15 = 75（连续 run，无边界）
     func test_boundary_and_run_exact_values() {
         XCTAssertEqual(LauncherFuzzy.score(query: "ac", candidate: "a c"), 80)
-        XCTAssertEqual(LauncherFuzzy.score(query: "ac", candidate: "abc"), 90)
+        XCTAssertEqual(LauncherFuzzy.score(query: "ab", candidate: "abc"), 75)
     }
     // 6. camelCase 边界：DarkMode（M@4 前 k 小写）= 20+40+20 = 80；domino（m@2 前 o 小写）= 60
     func test_camelcase_boundary() {
@@ -118,7 +118,7 @@ final class LauncherFuzzyTests: XCTestCase {
 
 - [ ] **Step 2: 跑测试确认 RED**
 
-Run: `xcodebuild test -project HandyBar.xcodeproj -scheme HandyBarKit -destination 'platform=macOS' -only-testing:HandyBarKitTests/LauncherFuzzyTests CODE_SIGNING_ALLOWED=NO 2>&1 | tail -5`
+Run: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests/LauncherFuzzyTests CODE_SIGNING_ALLOWED=NO 2>&1 | tail -5`（沿 ZoomIt/MouseUtils 先例——`HandyBarKit` scheme 无 test action，必须走 `HandyBar` scheme + `-only-testing`）
 Expected: 编译失败（LauncherFuzzy 不存在）或 12 测试全红。
 
 - [ ] **Step 3: GREEN——实现 `Sources/HandyBarKit/Launcher/LauncherFuzzy.swift`**
@@ -228,7 +228,7 @@ struct LauncherModule: ToolModule {
 
 - [ ] **Step 6: 全量 Kit 测试**
 
-Run: `xcodebuild test -project HandyBar.xcodeproj -scheme HandyBarKit -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Executed|failed" | tail -3`
+Run: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Executed|failed" | tail -3`
 Expected: **306 executed, 1 skipped, 0 failures**（293 + 13；CoreML 环境性用例异常按先例记录）。
 
 - [ ] **Step 7: Commit**
@@ -550,7 +550,7 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
 
 - build: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar -configuration Debug build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -3` → **BUILD SUCCEEDED**，零新 warning
 - localization: 同上 → `OK: 196 key(s)` exit 0
-- Kit 全量: `xcodebuild test -project HandyBar.xcodeproj -scheme HandyBarKit -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Executed|failed" | tail -3` → **306 executed, 1 skipped, 0 failures**
+- Kit 全量: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO 2>&1 | grep -E "Executed|failed" | tail -3` → **306 executed, 1 skipped, 0 failures**
 - 冒烟（只写不跑惯例）：`HANDBAR_OPEN_LAUNCHER=1` 钩子已接线，owner GUI 验收用。
 
 - [ ] **Step 4: Commit**
