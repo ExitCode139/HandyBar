@@ -348,7 +348,7 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
     /// 每次 show 递增——视图据此重新聚焦（面板复用 onAppear 不重触发）。
     @Published private(set) var showCount = 0
 
-    private let apps: [LauncherApp]
+    private var apps: [LauncherApp] = []
     private var panel: LauncherPanelWindow?
 
     // ⑭：⌥⇧L——kVK_ANSI_L = 0x25（Events.h:232）；signature "HBLN" =
@@ -356,8 +356,7 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
     private let hotKey = HotKeyRegistrar(keyCode: kVK_ANSI_L, modifiers: optionKey | shiftKey,
                                          signature: 0x48424C4E /* "HBLN" */, id: 5)
 
-    init(apps: [LauncherApp] = LauncherAppIndex.scan()) {
-        self.apps = apps
+    init() {
         hotKey.install { [weak self] in
             MainActor.assumeIsolated { self?.toggle() }
         }
@@ -370,6 +369,8 @@ final class LauncherSession: ObservableObject, NSWindowDelegate {
 
     func show() {
         guard !isVisible else { return }
+        // 索引每次显示重建（设计 §5/L4 钉死——无过期状态；实测超标再改缓存）。
+        apps = LauncherAppIndex.scan()
         let panel = ensurePanel()
         update(query: "")
         position(panel)
