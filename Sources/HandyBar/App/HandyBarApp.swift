@@ -40,6 +40,9 @@ struct HandyBarApp: App {
     // ZoomIt 会话（Phase 3 ⑬，P14）：app 生命周期持有者——⌥⇧Z 全局热键 +
     // 冻结覆盖窗；关窗不断言（热键与窗内按钮同一动作）。
     @StateObject private var zoomIt = ZoomItSession()
+    // Launcher 会话（Phase 3 ⑭）：app 生命周期持有者——⌥⇧L 全局热键 +
+    // 浮动搜索面板；关窗概念不适用（面板 only，无 Window scene）。
+    @StateObject private var launcher = LauncherSession()
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -103,11 +106,13 @@ struct HandyBarApp: App {
             HandyBarPanelView()
                 .environmentObject(updates)
                 .environmentObject(awake)
+                .environmentObject(launcher)
         } label: {
             // D4：label 与面板内容各注入一次 awake（面板路由本身只读
             // 模块 id，注入供面板/label 的 awake 状态消费）。
             MenuBarLabelView()
                 .environmentObject(awake)
+                .environmentObject(launcher)
         }
         .menuBarExtraStyle(.window)
 
@@ -246,7 +251,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window,
 /// `HANDBAR_OPEN_HOSTS=1` for the Hosts window,
 /// `HANDBAR_OPEN_MOUSE_UTILS=1` for the Mouse Utils window, and
-/// `HANDBAR_OPEN_ZOOMIT=1` for the ZoomIt window —
+/// `HANDBAR_OPEN_ZOOMIT=1` for the ZoomIt window, and
+/// `HANDBAR_OPEN_LAUNCHER=1` shows the launcher panel at launch —
 /// for UI tests and direct dev access, bypassing the "XCUITest can't click
 /// the menu bar icon" limitation. The hooks are
 /// independent (each checks its own env). Note: the hooks only fire while the
@@ -255,6 +261,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MenuBarLabelView: View {
     @Environment(\.openWindow) private var openWindow
     @EnvironmentObject private var awake: AwakeController
+    @EnvironmentObject private var launcher: LauncherSession
 
     var body: some View {
         Label {
@@ -308,6 +315,10 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_ZOOMIT"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_ZOOMIT=1 — opening the zoomit window at launch")
                 ModuleWindow.open(id: "zoomit", via: openWindow)
+            }
+            if environment["HANDBAR_OPEN_LAUNCHER"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_LAUNCHER=1 — showing the launcher panel at launch")
+                launcher.show()
             }
         }
     }

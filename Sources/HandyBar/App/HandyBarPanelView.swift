@@ -10,6 +10,7 @@ struct HandyBarPanelView: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @EnvironmentObject private var updates: UpdateController
+    @EnvironmentObject private var launcher: LauncherSession
 
     private let registry = ModuleRegistry(modules: BuiltInModules.all)
 
@@ -106,8 +107,13 @@ struct HandyBarPanelView: View {
     /// hard-front it (LSUIElement activation can be refused — see ModuleWindow).
     /// Modules without a routed window tap to nothing.
     private func onTap(for module: ToolModule) -> (() -> Void)? {
-        guard module.availability == .available,
-              let windowID = Self.moduleWindowRouting[module.id] else { return nil }
+        guard module.availability == .available else { return nil }
+        // ⑭ launcher：无 Window scene（面板 only）——特例直调 session.show()，
+        // 不走 moduleWindowRouting（已显示时 show 幂等 no-op）。
+        if module.id == "launcher" {
+            return { launcher.show() }
+        }
+        guard let windowID = Self.moduleWindowRouting[module.id] else { return nil }
         return {
             ModuleWindow.open(id: windowID, via: openWindow)
         }
@@ -135,9 +141,10 @@ struct ModuleGridCellView: View {
         "hosts": "network",
         "mouse-utils": "cursorarrow.rays",
         "zoomit": "plus.magnifyingglass",
+        "launcher": "magnifyingglass",
     ]
-    /// Fallback for future modules not yet mapped (⑭⑮ add their mappings
-    /// when they ship).
+    /// Fallback for future modules not yet mapped (⑮ adds its mapping
+    /// when it ships).
     private static let fallbackIcon = "puzzlepiece"
 
     private static let phaseTagFormat = NSLocalizedString(
