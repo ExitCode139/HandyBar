@@ -22,6 +22,9 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
 
     private var apps: [LauncherApp] = []
     private var panel: LauncherPanelWindow?
+    /// show() 时刻锁定的 visibleFrame（终审 M1 修正）：查询变化的高度重算复用
+    /// 此值、不再按当前鼠标重派屏幕——防打字中移动光标致面板跨屏瞬移。
+    private var targetVisibleFrame: NSRect?
 
     // ⑭：⌥⇧L——kVK_ANSI_L = 0x25（Events.h:232）；signature "HBLN" =
     // 0x48424C4E（沿 "HBPK"/"HBOC"/"HBMS"/"HBZI" 构造先例）；id 5（1–4 已占用）。
@@ -45,6 +48,10 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
         // 索引每次显示重建（设计 §5/L4 钉死——无过期状态；实测超标再改缓存）。
         apps = LauncherAppIndex.scan()
         let panel = ensurePanel()
+        // 屏幕锁定于此刻（光标所在屏，设计 §11）；后续查询重算复用（M1）。
+        let mouse = NSEvent.mouseLocation
+        targetVisibleFrame = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
+            ?? NSScreen.main)?.visibleFrame
         update(query: "")
         position(panel)
         showCount += 1
@@ -58,6 +65,7 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
     func hide() {
         guard isVisible else { return }
         panel?.orderOut(nil)
+        targetVisibleFrame = nil
         query = ""
         results = []
         selectedIndex = 0
@@ -126,12 +134,14 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     /// 几何钉值（设计 §11）：宽 620，光标所在屏 visibleFrame 水平居中，顶距
-    /// 22% 屏高；高随结果数重算（clamp [120, 420]）。
+    /// 22% 屏高；高随结果数重算（clamp [120, 420]）。屏幕优先用 show() 锁定值
+    /// （M1：查询重算不跨屏漂移）；无锁定值时回退当前鼠标派生（防御路径）。
     private func position(_ panel: LauncherPanelWindow) {
-        let mouse = NSEvent.mouseLocation
-        let screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) }
-            ?? NSScreen.main
-        guard let vf = screen?.visibleFrame ?? NSScreen.screens.first?.visibleFrame else { return }
+        let vf = targetVisibleFrame
+            ?? (NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
+                ?? NSScreen.main)?.visibleFrame
+            ?? NSScreen.screens.first?.visibleFrame
+        guard let vf else { return }
         let height = panelHeight()
         panel.setFrame(NSRect(x: vf.midX - 310, y: vf.maxY - 0.22 * vf.height - height,
                               width: 620, height: height), display: true)
