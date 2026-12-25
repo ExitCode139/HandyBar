@@ -82,8 +82,8 @@ fast-follow 候选（B 方案）或另立评估。
   - `adding(_:) -> RemapTable?` / 校验 API：重复源拒绝、自映射拒绝；
   - `conflictsWithReservedKeys() -> [Int]`（D6：与内置热键 keyCode 的交集，
     警告用）。
-- **`ReservedKeys`**：内置 Carbon 热键 keyCode 常量表（kVK_ANSI_C/O/M/Z/L =
-  8/31/38/46/37——实现时以 Events.h 核实值为准，注释锚点）+ 修饰符说明注释。
+- **`ReservedKeys`**：内置 Carbon 热键 keyCode 常量表（kVK_ANSI_C=8 / O=31 /
+  M=46 / Z=6 / L=37——Events.h 钉值，2026-12-24 勘误）+ 修饰符说明注释。
 - **`KeyName`**：keyCode → 显示名纯函数（`name(for: Int) -> String?`；覆盖
   ASCII 字母/数字/常见特殊键 ~80 项；未知 keyCode 返回 nil → UI 显示
   `KeyCode 99` 兜底）。测试抽样断言。
