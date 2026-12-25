@@ -392,15 +392,19 @@ final class WindowManagerSession: NSObject, ObservableObject {
     /// 窗口 origin 所在屏 visibleFrame（half-open 命中）；无命中 → 主屏
     /// （`NSScreen.main` ?? `screens.first`）。
     ///
-    /// **坐标约定（Review Focus 11——评审 Critical 修正，2026-12-25）**：AX 全局
-    /// 坐标 = top-left y-down（SDK AXAttributeConstants.h 原文："0,0 is the
-    /// top-left corner of the screen that displays the menu bar… vertical axis
-    /// increases downward"）；NSScreen.visibleFrame = bottom-left y-up——
-    /// **不可直映射**，须 y-flip：`y: T − V.maxY`，`T = 全屏 max(frame.maxY)`
-    /// （全局 y-up 空间顶边；多屏上方屏 → 负 y 天然正确）；fallback 屏同式 flip。
-    /// 快照/写回/命中测试全链 AX 同构（Kit SnapGeometry 坐标无关，只做同空间比较）。
+    /// **坐标约定（Review Focus 11——评审 Critical 修正 + fixup-2 锚点二次修正）**：
+    /// AX 全局坐标 = **菜单栏/主屏**左上角 y-down（SDK AXAttributeConstants.h 原文：
+    /// "0,0 is the top-left corner of the screen that displays the menu bar… vertical
+    /// axis increases downward"）；NSScreen.visibleFrame = bottom-left y-up——
+    /// **不可直映射**，须 y-flip：`y: T − V.maxY`，**T = 主屏 frame.maxY，经
+    /// `OverlayCoordinates.appKitGlobalTop`**（ColorPicker 终审 C1 同款坑先例锚：
+    /// CGMainDisplayID 解析主屏；**禁用 max(全部 maxY)**——副屏高于主屏顶边时
+    /// max(全部) − mainMax = Δ > 0，全链 +Δ 静默偏移且写+读回同错不能捕获）。
+    /// 锚修正后：主屏上方屏 → V.maxY > mainMax → **flip 后负 y**（与 AX 菜单栏原点
+    /// 约定天然一致）；fallback 屏同式 flip。快照/写回/命中测试全链 AX 同构
+    /// （Kit SnapGeometry 坐标无关，只做同空间比较）。
     private func screenContaining(_ frame: SnapFrame) -> SnapFrame {
-        let topEdge = NSScreen.screens.map(\.frame.maxY).max() ?? 0
+        let topEdge = OverlayCoordinates.appKitGlobalTop
         func flipped(_ visible: NSRect) -> SnapFrame {
             SnapFrame(x: visible.minX, y: topEdge - visible.maxY,
                       width: visible.width, height: visible.height)
