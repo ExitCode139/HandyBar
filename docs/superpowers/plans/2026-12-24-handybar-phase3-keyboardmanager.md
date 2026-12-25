@@ -121,7 +121,7 @@ struct KeyboardManagerModule: ToolModule {
 7. `test_removing_rule`：`removing(sourceKeyCode: 8)` 后 `lookup(8) == nil` 且其余保留；`removing(sourceKeyCode: 99)`（无匹配）返回 Equatable-self。
 8. `test_conflicts_with_reserved_keys`：表含源 8 与 6 → `== [6, 8]`（升序去重）；含 8 两次不可能（唯一性）但含 8 → `[8]`；空表 → `[]`；含 0（非保留）→ `[]`。
 9. `test_reserved_keys_pinned_values`：`ReservedKeys.hotKeyKeyCodes == [8, 31, 46, 6, 37]`（精确钉值，顺序即声明序）。
-10. `test_key_name_letters_and_digits`：`name(for: 0) == "A"`、`name(for: 6) == "Z"`、`name(for: 25) == "9"`、`name(for: 26) == "="`、`name(for: 29) == "0"`。
+10. `test_key_name_letters_and_digits`：`name(for: 0) == "A"`、`name(for: 6) == "Z"`、`name(for: 25) == "9"`、`name(for: 24) == "="`、`name(for: 26) == "7"`、`name(for: 29) == "0"`。（勘误 2026-12-24：初稿 `26 == "="` 系笔误——Events.h `kVK_ANSI_Equal = 0x18 = 24`、`kVK_ANSI_7 = 0x1A = 26`。）
 11. `test_key_name_specials`：`name(for: 36) == "Return"`、`name(for: 49) == "Space"`、`name(for: 51) == "Delete"`、`name(for: 53) == "Escape"`、`name(for: 48) == "Tab"`。
 12. `test_key_name_unknown_nil`：`name(for: 255) == nil`、`name(for: -1) == nil`、`name(for: 127) == nil`（127 不在表内）。
 13. `test_store_json_round_trip`：save 表 `[8→26, 0→26]` → 同 defaults 新 store `loadTable()` Equatable 原表。
@@ -139,7 +139,7 @@ Expected: 编译失败/断言 FAIL（类型未定义 = RED 成立）。
 - [ ] **Step 3: GREEN——实现 5 个 Kit 文件**（签名见 Interfaces 块；实现要点）
   - `RemapRule.init?`：`guard sourceKeyCode != targetKeyCode, (0...127).contains(sourceKeyCode), (0...127).contains(targetKeyCode) else { return nil }`。
   - `RemapTable`：内部 `rules` 数组保序；`lookup` 线性 `first(where:)`（N 小，钉死语义）；`conflictsWithReservedKeys` = `Set(rules.map(\.sourceKeyCode)).intersection(Set(ReservedKeys.hotKeyKeyCodes)).sorted()`。
-  - `KeyName.name(for:)`：静态字典 ~80 项（字母 A-Z = 0-6,7-21 区段按 Events.h；数字键 18-29 按美标布局 1,2,3,4,6,5,=,9,7,-,8,0；符号键 24 "="、27 "-"、26 已列、30 "]"、33 "["、39 "'"、41 ";"、42 "\"、43 ","、44 "/"、47 "."、50 "`"；特殊键 48 Tab、49 Space、36 Return、51 Delete、53 Escape；方向键 123-126 Left/Down/Right/Up 可加）。**以 Events.h 实际值为准**（`grep kVK_ANSI $(xcrun --show-sdk-path)/System/Library/Frameworks/CoreGraphics.framework/Headers/Events.h`），测试 10-12 的钉值必须过。
+  - `KeyName.name(for:)`：静态字典 ~80 项（字母 A-Z = 0-6,7-21 区段按 Events.h；数字键 18-29 按美标布局 1,2,3,4,6,5,=,9,7,-,8,0；符号键 24 "="、27 "-"、30 "]"、33 "["、39 "'"、41 ";"、42 "\"、43 ","、44 "/"、47 "."、50 "`"；特殊键 48 Tab、49 Space、36 Return、51 Delete、53 Escape；方向键 123-126 Left/Down/Right/Up 可加）。**以 Events.h 实际值为准**（`grep -n "kVK_ANSI" $(xcrun --show-sdk-path)/System/Library/Frameworks/Carbon.framework/Frameworks/HIToolbox.framework/Headers/Events.h`——勘误 2026-12-24：初稿 CoreGraphics 路径不存在），测试 10-12 的钉值必须过。
   - `RemapStore`：`loadTable` = `userDefaults.data(forKey:)` → `JSONDecoder().decode(RemapTable.self)` → 失败/nil → `RemapTable(rules: [])` + `Logger` 警告（subsystem `com.exitcode139.handybar`，category `KeyboardManager`）；`saveTable` = `JSONEncoder().encode` → `set(_, forKey:)`；`isEnabled` = `bool(forKey: enabledKey)`（缺省 false 天然）。
   - 全部文件 `import Foundation` only；文件头注释沿 repo 风格（中文，锚点引用设计文档 §4.1）。
 
