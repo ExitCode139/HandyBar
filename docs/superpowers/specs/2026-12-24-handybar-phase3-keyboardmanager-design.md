@@ -2,8 +2,9 @@
 
 > 上游决策：roadmap §5.5 Phase 3 B 级模块（压轴）。⑭ launcher 已收官
 > （`8d25de5`）；⑫ Quick Look 实证跳过（`26d932b`）。本文 = ⑮。
-> 状态：**批量豁免制 → 设计裁决落盘**（owner 2026-12-23「都做了吧，中间别停了」）
-> ——设计批准 HARD GATE 豁免，本文裁决全部留档 §2，owner 终验收可否决。
+> 状态：**实施完成，终审 Ready to merge: Yes with follow-ups**（2026-12-25，
+> `26d932b..33e596e` 8 commits；零 C/I；Minor park：录制中捕获改后键码 → 方案 B
+> 快追桶候选，owner 可否决）。批量豁免制裁决全部留档 §2，owner 终验收可否决。
 > 前置：builder check 完成（2026-12-24，`.superpowers/sdd/2026-12-24-
 > handybar-phase3-keyboardmanager/builder-check.md`，verdict **feasible-with-
 > caveats**；launcher 设计 §2 裁决：⑮ 属全新权限面，保留独立 builder check）。
@@ -110,6 +111,9 @@ fast-follow 候选（B 方案）或另立评估。
     （HandyBarApp.swift:401-427：activate 先行 → NSAlert → request 系 API 登记
     → pane URL → 「授权后需重启 HandyBar」文案如实）。
   - 启用开关：停用 = tapEnable(false) + 摘 source（持久化）；启用 = 完整拉起。
+    （收口注记，终审 Minor-2：实施定钉 **disable-only**——停用仅 tapEnable(false)
+    + 清 box.tap，摘 source 留 teardown；重启用走 startTap 快照校验路径。计划
+    Step 1 本就二选一钉死 disable-only，实施合规，本行措辞以实施为准。）
 - **`KeyboardManagerWindowView`**（Hosts 模式：视图零业务逻辑，只消费会话公开
   面）：映射列表（源键名 → 目标键名 + 删除钮）+ 添加区（源键**录制捕获**：
   「录制」按钮态 → 本地 NSEvent monitor 捕获下一 keyDown 的 keyCode + KeyName

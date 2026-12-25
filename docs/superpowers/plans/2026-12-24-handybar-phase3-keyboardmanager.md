@@ -273,7 +273,7 @@ git add Sources/HandyBar/App Sources/HandyBar/Resources/Localizable.xcstrings
 git commit -m "feat: ⑮ KeyboardManager 接线收口——面板图标/路由 + Window scene + 启动钩子 + xcstrings（12 模块）"
 ```
 
-- [ ] **Step 6: 收官序列（controller）**——fresh-subagent 全分支终审（diff `26d932b..HEAD`）→ 收口文档（设计状态行 + plan 复选框 + `.planning/progress.md`）→ ff 合并 main → **及时 push origin/main**（R1 覆盖条款）→ 删分支 → 下一站 Phase 4 窗口管理评估。
+- [x] **Step 6: 收官序列（controller）**——fresh-subagent 全分支终审（diff `26d932b..HEAD`）→ 收口文档（设计状态行 + plan 复选框 + `.planning/progress.md`）→ ff 合并 main → **及时 push origin/main**（R1 覆盖条款）→ 删分支 → 下一站 Phase 4 窗口管理评估。
 
 ---
 
