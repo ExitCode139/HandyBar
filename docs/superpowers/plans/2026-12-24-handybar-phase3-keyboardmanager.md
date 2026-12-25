@@ -230,8 +230,8 @@ git commit -m "feat(app): ⑮ KeyboardManager tap 会话 + 设置窗——sessio
 - Consumes: T2 `KeyboardManagerSession`（无参 init——沿 `MouseUtilsSession()`/`LauncherSession()` 形态；`KeyboardManagerWindowView`）。
 - Produces: 无后续（批次收官模块之一）。
 
-- [ ] **Step 1: 面板两处 + 注释**——`moduleIcons["keyboard-manager"] = "keyboard"`；`moduleWindowRouting["keyboard-manager"] = "keyboard-manager"`（标准路由，**不是** launcher onTap 特例——⑮ 有 Window scene）；fallback 注释更新为「⑮ 已入册」态。
-- [ ] **Step 2: HandyBarApp 四处**——① `@StateObject private var keyboardManager = KeyboardManagerSession()`（:45 launcher 后）；② Window scene（zoomit scene 后，沿形态）：
+- [x] **Step 1: 面板两处 + 注释**——`moduleIcons["keyboard-manager"] = "keyboard"`；`moduleWindowRouting["keyboard-manager"] = "keyboard-manager"`（标准路由，**不是** launcher onTap 特例——⑮ 有 Window scene）；fallback 注释更新为「⑮ 已入册」态。
+- [x] **Step 2: HandyBarApp 四处**——① `@StateObject private var keyboardManager = KeyboardManagerSession()`（:45 launcher 后）；② Window scene（zoomit scene 后，沿形态）：
 
 ```swift
         // The standalone Keyboard Manager window（Phase 3 ⑮）：键位重映射
@@ -244,7 +244,7 @@ git commit -m "feat(app): ⑮ KeyboardManager tap 会话 + 设置窗——sessio
 ```
 
 ③ `HANDBAR_OPEN_KEYBOARD_MANAGER=1` 启动钩子（沿 ZOOMIT 钩子块形态：openWindow + activate）+ :245-254 文档注释追加一句；④ 面板 content 链若消费 keyboardManager（onTap 路由经 openWindow 不需要 environmentObject——核对 mouse-utils 形态：路由走 `ModuleWindow.open(id:via:)` 即够，**不加**面板链注入；scene 内注入已覆盖）。
-- [ ] **Step 3: xcstrings 收口**——键清单（en / zh-Hans；T2 已加者核对值一致）：
+- [x] **Step 3: xcstrings 收口**——键清单（en / zh-Hans；T2 已加者核对值一致）：
 
 | key | en | zh-Hans |
 |---|---|---|
@@ -265,8 +265,8 @@ git commit -m "feat(app): ⑮ KeyboardManager tap 会话 + 设置窗——sessio
 | `keyboard-manager.help.tcc` | Grant is tied to the app's file path (unsigned). | 授权绑定文件路径（未签名）。 |
 
 （implementer 可按视图实际所需微调增删，门 = en+zh 双份配对 + 字母序 + extractor 噪声丢弃；预期总键数 196+13~15 ≈ 209-211，以门输出为准。）
-- [ ] **Step 4: 三门全量**——build 零新 warning / localization 绿（键数如实报）/ Kit 全量后台 0 failures（预期 ~322-1S-0F）。
-- [ ] **Step 5: Commit**
+- [x] **Step 4: 三门全量**——build 零新 warning / localization 绿（键数如实报）/ Kit 全量后台 0 failures（预期 ~322-1S-0F）。
+- [x] **Step 5: Commit**
 
 ```bash
 git add Sources/HandyBar/App Sources/HandyBar/Resources/Localizable.xcstrings

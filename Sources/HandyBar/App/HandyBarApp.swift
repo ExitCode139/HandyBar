@@ -43,6 +43,9 @@ struct HandyBarApp: App {
     // Launcher 会话（Phase 3 ⑭）：app 生命周期持有者——⌥⇧L 全局热键 +
     // 浮动搜索面板；关窗概念不适用（面板 only，无 Window scene）。
     @StateObject private var launcher = LauncherSession()
+    // KeyboardManager 会话（Phase 3 ⑮）：app 生命周期持有者——CGEventTap
+    // 键位重映射；关窗不停映射（tap 随会话存活；无全局热键，设置窗 only）。
+    @StateObject private var keyboardManager = KeyboardManagerSession()
     // See AppDelegate below: without it, dismissing the MenuBarExtra panel
     // (the app's only window) makes AppKit quit the whole app.
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
@@ -214,6 +217,14 @@ struct HandyBarApp: App {
         }
         .defaultSize(width: 360, height: 220)
 
+        // The standalone Keyboard Manager window（Phase 3 ⑮）：键位重映射
+        // 设置窗。session 经 environmentObject 注入（LightSwitch scene 先例）。
+        Window(LocalizedStringKey("window.keyboard-manager.title"), id: "keyboard-manager") {
+            KeyboardManagerWindowView()
+                .environmentObject(keyboardManager)
+        }
+        .defaultSize(width: 460, height: 560)
+
         Settings {
             SettingsView()
                 .environmentObject(settings)
@@ -250,8 +261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 /// window, `HANDBAR_OPEN_IMAGERESIZER=1` for the ImageResizer window,
 /// `HANDBAR_OPEN_LIGHTSWITCH=1` for the LightSwitch window,
 /// `HANDBAR_OPEN_HOSTS=1` for the Hosts window,
-/// `HANDBAR_OPEN_MOUSE_UTILS=1` for the Mouse Utils window, and
-/// `HANDBAR_OPEN_ZOOMIT=1` for the ZoomIt window, and
+/// `HANDBAR_OPEN_MOUSE_UTILS=1` for the Mouse Utils window,
+/// `HANDBAR_OPEN_ZOOMIT=1` for the ZoomIt window,
+/// `HANDBAR_OPEN_KEYBOARD_MANAGER=1` for the Keyboard Manager window, and
 /// `HANDBAR_OPEN_LAUNCHER=1` shows the launcher panel at launch —
 /// for UI tests and direct dev access, bypassing the "XCUITest can't click
 /// the menu bar icon" limitation. The hooks are
@@ -315,6 +327,10 @@ struct MenuBarLabelView: View {
             if environment["HANDBAR_OPEN_ZOOMIT"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_ZOOMIT=1 — opening the zoomit window at launch")
                 ModuleWindow.open(id: "zoomit", via: openWindow)
+            }
+            if environment["HANDBAR_OPEN_KEYBOARD_MANAGER"] == "1" {
+                Self.logger.info("HANDBAR_OPEN_KEYBOARD_MANAGER=1 — opening the keyboard-manager window at launch")
+                ModuleWindow.open(id: "keyboard-manager", via: openWindow)
             }
             if environment["HANDBAR_OPEN_LAUNCHER"] == "1" {
                 Self.logger.info("HANDBAR_OPEN_LAUNCHER=1 — showing the launcher panel at launch")

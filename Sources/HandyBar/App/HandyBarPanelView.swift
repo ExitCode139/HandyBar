@@ -101,6 +101,7 @@ struct HandyBarPanelView: View {
         "hosts": "hosts",
         "mouse-utils": "mouse-utils",
         "zoomit": "zoomit",
+        "keyboard-manager": "keyboard-manager",
     ]
 
     /// Tap action for available module rows: open the module's window and
@@ -143,9 +144,10 @@ struct ModuleGridCellView: View {
         "mouse-utils": "cursorarrow.rays",
         "zoomit": "plus.magnifyingglass",
         "launcher": "magnifyingglass",
+        "keyboard-manager": "keyboard",
     ]
-    /// Fallback for future modules not yet mapped (⑮ adds its mapping
-    /// when it ships).
+    /// Fallback for future modules not yet mapped (all Phase 0-3 shipped
+    /// modules are mapped — ⑮ keyboard-manager joined 2026-12-25).
     private static let fallbackIcon = "puzzlepiece"
 
     private static let phaseTagFormat = NSLocalizedString(
