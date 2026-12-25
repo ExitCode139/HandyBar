@@ -125,7 +125,9 @@ struct WindowManagerWindowView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Spacer(minLength: 8)
-                Text(verbatim: frameSummary(window))
+                // Note-3a 裁决（评审 fixup）：degraded → 破折号占位——几何不可读，
+                // 不显误导性的「0×0 @ (0, 0)」（em dash 排版符号，无本地化需求）。
+                Text(verbatim: window.degraded ? "—" : frameSummary(window))
                     .font(.system(.caption, design: .monospaced))
                     .foregroundStyle(Color.secondary)
                 Button(LocalizedStringKey("window-manager.snap.left")) {

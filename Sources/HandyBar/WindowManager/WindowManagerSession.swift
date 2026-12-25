@@ -70,10 +70,11 @@ final class WindowManagerSession: NSObject, ObservableObject {
     /// `window-manager.snap-status.diverged.format`（未完全生效：%@ = 读回实际 frame）。
     /// implementer 增补键（±2 额度内，报告记）：计划键表只有成功文案；被夹取/拒绝
     /// 若复用「Snapped to」即假报成功（D4 提议语义——Review Focus 4 硬性），故需
-    /// 独立的如实文案。
+    /// 独立的如实文案。Note-3 裁决（评审 fixup）：措辞中性化——本行亦涵盖「退出
+    /// 全屏失败」落点，不归因超出代码所知（clamped/rejected/fullscreen-exit 皆然）。
     private static let snapStatusDivergedFormat = NSLocalizedString(
         "window-manager.snap-status.diverged.format",
-        comment: "Status line when the snap was not fully applied (app clamped or rejected the write). %@ is the actual readback frame."
+        comment: "Status line when the readback differs from the requested frame (may be clamped, rejected, or a fullscreen-exit failure). %@ is the actual readback frame."
     )
 
     override init() {
@@ -152,6 +153,9 @@ final class WindowManagerSession: NSObject, ObservableObject {
     /// 贴靠（D4/D5）：屏推导 → 目标 frame → settable 预检 → fullscreen 先退再贴
     /// （重试恰 1 次）→ 三段写 → 读回如实落位 → remember 贴靠前 frame（撤销恢复此值）。
     func snap(window: WindowSnapshot, target: SnapTarget) {
+        // Note-2 裁决（评审）：尝试开始即清陈旧状态——状态行恒反映**最新一次**
+        // 尝试；预检拒绝/元素解析失败不留旧「Snapped to…」在新 lastError 旁。
+        snapStatus.removeValue(forKey: window.identityKey)
         guard let element = windowElement(at: window.index, pid: window.pid) else {
             lastError = "Snap failed: window no longer enumerable (pid \(window.pid), index \(window.index))"
             return
@@ -174,6 +178,8 @@ final class WindowManagerSession: NSObject, ObservableObject {
         let key = window.identityKey
         guard let restoreFrame = history.restoreFrame(for: key) else { return }
         defer { history.forget(key: key) }   // 无条件消费
+        // Note-2 裁决（评审）：尝试开始即清陈旧状态（同 snap——状态行只反映最新尝试）。
+        snapStatus.removeValue(forKey: key)
         guard let element = windowElement(at: window.index, pid: window.pid) else {
             lastError = "Undo failed: window no longer enumerable (pid \(window.pid), index \(window.index))"
             return
@@ -385,15 +391,24 @@ final class WindowManagerSession: NSObject, ObservableObject {
 
     /// 窗口 origin 所在屏 visibleFrame（half-open 命中）；无命中 → 主屏
     /// （`NSScreen.main` ?? `screens.first`）。
+    ///
+    /// **坐标约定（Review Focus 11——评审 Critical 修正，2026-12-25）**：AX 全局
+    /// 坐标 = top-left y-down（SDK AXAttributeConstants.h 原文："0,0 is the
+    /// top-left corner of the screen that displays the menu bar… vertical axis
+    /// increases downward"）；NSScreen.visibleFrame = bottom-left y-up——
+    /// **不可直映射**，须 y-flip：`y: T − V.maxY`，`T = 全屏 max(frame.maxY)`
+    /// （全局 y-up 空间顶边；多屏上方屏 → 负 y 天然正确）；fallback 屏同式 flip。
+    /// 快照/写回/命中测试全链 AX 同构（Kit SnapGeometry 坐标无关，只做同空间比较）。
     private func screenContaining(_ frame: SnapFrame) -> SnapFrame {
-        let screenVisibles = NSScreen.screens.map {
-            SnapFrame(x: $0.visibleFrame.origin.x, y: $0.visibleFrame.origin.y,
-                      width: $0.visibleFrame.width, height: $0.visibleFrame.height)
+        let topEdge = NSScreen.screens.map(\.frame.maxY).max() ?? 0
+        func flipped(_ visible: NSRect) -> SnapFrame {
+            SnapFrame(x: visible.minX, y: topEdge - visible.maxY,
+                      width: visible.width, height: visible.height)
         }
+        let screenVisibles = NSScreen.screens.map { flipped($0.visibleFrame) }
         let fallback = NSScreen.main?.visibleFrame ?? NSScreen.screens.first?.visibleFrame ?? .zero
-        let fallbackFrame = SnapFrame(x: fallback.origin.x, y: fallback.origin.y,
-                                      width: fallback.width, height: fallback.height)
-        return SnapGeometry.screenContaining(windowFrame: frame, screenVisibles: screenVisibles) ?? fallbackFrame
+        return SnapGeometry.screenContaining(windowFrame: frame, screenVisibles: screenVisibles)
+            ?? flipped(fallback)
     }
 
     /// frame → 状态行文案（`window-manager.frame.format`：%@×%@ @ (%@, %@)；

@@ -3734,19 +3734,19 @@
       }
     },
     "window-manager.snap-status.diverged.format" : {
-      "comment" : "读回不符（应用夹取/拒绝）状态行——如实呈现，不冒充成功（D4 Review Focus 4 硬项）",
+      "comment" : "读回与请求不符状态行——中性措辞不过度归因（夹取/拒绝/退出全屏失败皆然）——如实呈现，不冒充成功（D4 Review Focus 4 硬项）",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Snap not fully applied \u2014 window is at %@ (readback; app may have clamped or rejected)"
+            "value" : "Readback differs from requested: %@ \u2014 may be clamped, rejected, or a fullscreen-exit failure."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "\u8d34\u9760\u672a\u5b8c\u5168\u751f\u6548\u2014\u2014\u7a97\u53e3\u5b9e\u9645\u4f4d\u4e8e %@\uff08\u8bfb\u56de\uff1b\u5e94\u7528\u53ef\u80fd\u5939\u53d6\u6216\u62d2\u7edd\uff09"
+            "value" : "\u8bfb\u56de\u4e0e\u8bf7\u6c42\u4e0d\u7b26\uff1a%@\uff08\u53ef\u80fd\u88ab\u5939\u53d6\u3001\u62d2\u7edd\uff0c\u6216\u9000\u51fa\u5168\u5c4f\u5931\u8d25\uff09\u3002"
           }
         }
       }
