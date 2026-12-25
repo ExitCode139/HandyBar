@@ -106,9 +106,9 @@ struct KeyboardManagerModule: ToolModule {
 }
 ```
 
-- [ ] **Step 0: xcodegen 预备**——`xcodegen generate`（新目录尚不存在也可跑；确认 project 可构建基线：`xcodebuild … build CODE_SIGNING_ALLOWED=NO` 可选，T1 末三门覆盖）。
+- [x] **Step 0: xcodegen 预备**——`xcodegen generate`（新目录尚不存在也可跑；确认 project 可构建基线：`xcodebuild … build CODE_SIGNING_ALLOWED=NO` 可选，T1 末三门覆盖）。
 
-- [ ] **Step 1: RED——写 `KeyboardManagerRemapTests.swift`（15 测，全部精确断言）**
+- [x] **Step 1: RED——写 `KeyboardManagerRemapTests.swift`（15 测，全部精确断言）**
 
 测试清单（类名 `KeyboardManagerRemapTests`；UserDefaults 用 `UserDefaults(suiteName: "test.keyboardmanager.\(#function)")` 惯例沿 repo）：
 
@@ -131,27 +131,27 @@ struct KeyboardManagerModule: ToolModule {
 Registry 测试（同 Step，RED 先行）：
 16. `test_keyboard_manager_is_available_phase3`（ModuleRegistryTests.swift，沿 `test_launcher_is_available_phase3` 形态）：`module(id: "keyboard-manager")` 的 `availability == .available` 且 `roadmapPhase == 3`。
 
-- [ ] **Step 2: 跑测试确认 RED**
+- [x] **Step 2: 跑测试确认 RED**
 
 Run: `xcodebuild -project HandyBar.xcodeproj -scheme HandyBar test -only-testing:HandyBarKitTests/KeyboardManagerRemapTests -only-testing:HandyBarKitTests/ModuleRegistryTests 2>&1 | tail -20`
 Expected: 编译失败/断言 FAIL（类型未定义 = RED 成立）。
 
-- [ ] **Step 3: GREEN——实现 5 个 Kit 文件**（签名见 Interfaces 块；实现要点）
+- [x] **Step 3: GREEN——实现 5 个 Kit 文件**（签名见 Interfaces 块；实现要点）
   - `RemapRule.init?`：`guard sourceKeyCode != targetKeyCode, (0...127).contains(sourceKeyCode), (0...127).contains(targetKeyCode) else { return nil }`。
   - `RemapTable`：内部 `rules` 数组保序；`lookup` 线性 `first(where:)`（N 小，钉死语义）；`conflictsWithReservedKeys` = `Set(rules.map(\.sourceKeyCode)).intersection(Set(ReservedKeys.hotKeyKeyCodes)).sorted()`。
   - `KeyName.name(for:)`：静态字典 ~80 项（字母 A-Z = 0-6,7-21 区段按 Events.h；数字键 18-29 按美标布局 1,2,3,4,6,5,=,9,7,-,8,0；符号键 24 "="、27 "-"、30 "]"、33 "["、39 "'"、41 ";"、42 "\"、43 ","、44 "/"、47 "."、50 "`"；特殊键 48 Tab、49 Space、36 Return、51 Delete、53 Escape；方向键 123-126 Left/Down/Right/Up 可加）。**以 Events.h 实际值为准**（`grep -n "kVK_ANSI" $(xcrun --show-sdk-path)/System/Library/Frameworks/Carbon.framework/Frameworks/HIToolbox.framework/Headers/Events.h`——勘误 2026-12-24：初稿 CoreGraphics 路径不存在），测试 10-12 的钉值必须过。
   - `RemapStore`：`loadTable` = `userDefaults.data(forKey:)` → `JSONDecoder().decode(RemapTable.self)` → 失败/nil → `RemapTable(rules: [])` + `Logger` 警告（subsystem `com.exitcode139.handybar`，category `KeyboardManager`）；`saveTable` = `JSONEncoder().encode` → `set(_, forKey:)`；`isEnabled` = `bool(forKey: enabledKey)`（缺省 false 天然）。
   - 全部文件 `import Foundation` only；文件头注释沿 repo 风格（中文，锚点引用设计文档 §4.1）。
 
-- [ ] **Step 4: 跑测试确认 GREEN（快循环）**
+- [x] **Step 4: 跑测试确认 GREEN（快循环）**
 
 Run: 同 Step 2 命令（两个测试类）。Expected: 16 测全 PASS。
 
-- [ ] **Step 5: 模块注册**——`BuiltInModules.swift` 加 `KeyboardManagerModule`（Interfaces 块钉死）+ `all` 数组 +1 + 头注释更新（"12 modules, all available"，⑮ keyboard-manager 入册句）；`ModuleRegistryTests.test_no_planned_modules_remain` 注释 11→12 同步。`xcodegen generate` 后跑 `ModuleRegistryTests` 全类确认 GREEN。
+- [x] **Step 5: 模块注册**——`BuiltInModules.swift` 加 `KeyboardManagerModule`（Interfaces 块钉死）+ `all` 数组 +1 + 头注释更新（"12 modules, all available"，⑮ keyboard-manager 入册句）；`ModuleRegistryTests.test_no_planned_modules_remain` 注释 11→12 同步。`xcodegen generate` 后跑 `ModuleRegistryTests` 全类确认 GREEN。
 
-- [ ] **Step 6: 三门全量**——build（零新 warning）/ localization（196 keys 不变，本任务不触 xcstrings）/ Kit 全量后台（预期 **322-1S-0F** = 306 + 15 新测 + 1 registry 测；钉：0 failures）。
+- [x] **Step 6: 三门全量**——build（零新 warning）/ localization（196 keys 不变，本任务不触 xcstrings）/ Kit 全量后台（预期 **322-1S-0F** = 306 + 15 新测 + 1 registry 测；钉：0 failures）。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add Sources/HandyBarKit/KeyboardManager Tests/HandyBarKitTests/KeyboardManagerRemapTests.swift Sources/HandyBarKit/Modules/BuiltInModules.swift Tests/HandyBarKitTests/ModuleRegistryTests.swift

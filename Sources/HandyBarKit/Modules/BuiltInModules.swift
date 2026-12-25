@@ -5,8 +5,9 @@ public enum BuiltInModules {
     /// `image-upscaler` is the v1 anchor (available, phase 1); `awake`,
     /// `color-picker`, `power-ocr`, `power-rename`, `image-resizer`,
     /// `light-switch` and `hosts` are available (phase 2); `mouse-utils`
-    /// and `zoomit` join the roster (phase 3); `launcher` joins the roster (phase 3)
-    /// — (11 modules, all available).
+    /// and `zoomit` join the roster (phase 3); `launcher` joins the roster (phase 3);
+    /// `keyboard-manager` joins the roster (phase 3, first `.system` module)
+    /// — (12 modules, all available).
     public static let all: [ToolModule] = [
         ImageUpscalerModule(),
         AwakeModule(),
@@ -19,6 +20,7 @@ public enum BuiltInModules {
         MouseUtilsModule(),
         ZoomItModule(),
         LauncherModule(),
+        KeyboardManagerModule(),
     ]
 }
 
@@ -106,6 +108,14 @@ struct LauncherModule: ToolModule {
     var id: String { "launcher" }
     var titleKey: String { "module.launcher.title" }
     var category: ModuleCategory { .productivity }
+    var roadmapPhase: Int { 3 }
+    var availability: ModuleAvailability { .available }
+}
+
+struct KeyboardManagerModule: ToolModule {
+    var id: String { "keyboard-manager" }
+    var titleKey: String { "module.keyboard-manager.title" }
+    var category: ModuleCategory { .system }   // 设计 D5：首个 .system 实例
     var roadmapPhase: Int { 3 }
     var availability: ModuleAvailability { .available }
 }

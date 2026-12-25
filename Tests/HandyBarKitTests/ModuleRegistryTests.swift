@@ -46,8 +46,12 @@ final class ModuleRegistryTests: XCTestCase {
         let l = ModuleRegistry(modules: BuiltInModules.all).module(id: "launcher")
         XCTAssertEqual(l?.availability, .available); XCTAssertEqual(l?.roadmapPhase, 3)
     }
+    func test_keyboard_manager_is_available_phase3() {
+        let k = ModuleRegistry(modules: BuiltInModules.all).module(id: "keyboard-manager")
+        XCTAssertEqual(k?.availability, .available); XCTAssertEqual(k?.roadmapPhase, 3)
+    }
     func test_no_planned_modules_remain() {
-        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 3 ⑬ 收官——11 模块（Phase 3 ⑭ launcher 入册），不变量仍全 available）。
+        // Registry 收官态钉值：BuiltInModules.all 全部 available（不再有 planned；Phase 3 ⑮ 收官——12 模块（Phase 3 ⑭ launcher、⑮ keyboard-manager 入册），不变量仍全 available）。
         for module in BuiltInModules.all {
             XCTAssertEqual(module.availability, .available, module.id)
         }
