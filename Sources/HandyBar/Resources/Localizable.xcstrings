@@ -1988,6 +1988,24 @@
         }
       }
     },
+    "module.window-manager.title" : {
+      "comment" : "⑯ 模块标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Window Manager"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u7a97\u53e3\u7ba1\u7406"
+          }
+        }
+      }
+    },
     "module.zoomit.title" : {
       "comment" : "Title of the ZoomIt module row in the main panel.",
       "extractionState" : "manual",
@@ -3427,6 +3445,438 @@
         }
       }
     },
+    "window-manager.empty-state" : {
+      "comment" : "无窗口空态（目标无标准窗口）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No windows \u2014 the target app has no standard windows."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u65e0\u7a97\u53e3\u2014\u2014\u76ee\u6807\u5e94\u7528\u6ca1\u6709\u6807\u51c6\u7a97\u53e3\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.frame.format" : {
+      "comment" : "窗口行几何摘要（宽×高 @ x, y）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@\u00d7%2$@ @ (%3$@, %4$@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@\u00d7%2$@ @ (%3$@, %4$@)"
+          }
+        }
+      }
+    },
+    "window-manager.grant-permission" : {
+      "comment" : "打开系统设置 TCC 面板按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open System Settings\u2026"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6253\u5f00\u7cfb\u7edf\u8bbe\u7f6e\u2026"
+          }
+        }
+      }
+    },
+    "window-manager.help.built-in-tiling" : {
+      "comment" : "帮助：系统内建平铺边界（Sonoma+）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Built-in window tiling (macOS Sonoma and later) takes precedence over HandyBar snaps."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u7cfb\u7edf\u5185\u5efa\u7a97\u53e3\u5e73\u94fa\uff08macOS Sonoma \u53ca\u66f4\u65b0\uff09\u4f18\u5148\u4e8e HandyBar \u8d34\u9760\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.fullscreen" : {
+      "comment" : "帮助：全屏先退再贴行为说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full-screen windows exit full screen before being snapped (about 1 second)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5168\u5c4f\u7a97\u53e3\u4f1a\u5148\u9000\u51fa\u5168\u5c4f\u518d\u8d34\u9760\uff08\u7ea6 1 \u79d2\uff09\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.identity" : {
+      "comment" : "帮助：撤销记录标识说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo history is recorded per window identity; frames are not persisted across restarts."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u64a4\u9500\u8bb0\u5f55\u6309\u7a97\u53e3\u8eab\u4efd\u8bb0\u5fc6\uff1b\u91cd\u542f\u540e\u4e0d\u4fdd\u7559\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.no-hotkey" : {
+      "comment" : "帮助：无全局热键说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No global hotkey \u2014 snapping happens here in the settings window."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u65e0\u5168\u5c40\u70ed\u952e\u2014\u2014\u8d34\u9760\u5728\u8bbe\u7f6e\u7a97\u5185\u5b8c\u6210\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.propose" : {
+      "comment" : "帮助：AX 提议语义说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snaps are proposals to the app (AX API); the app may clamp or reject them \u2014 the row always shows the read-back frame."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u8d34\u9760\u662f\u5bf9\u5e94\u7528\u7684\u63d0\u8bae\uff08AX API\uff09\uff1b\u5e94\u7528\u53ef\u80fd\u5939\u53d6\u6216\u62d2\u7edd\u2014\u2014\u7a97\u53e3\u884c\u59cb\u7ec8\u663e\u793a\u8bfb\u56de\u7684\u51e0\u4f55\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.space" : {
+      "comment" : "帮助：多 Space 限制说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other Spaces and Stage Manager are not tracked \u2014 the last visible frame is used for undos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5176\u5b83 Space \u4e0e\u53f0\u524d\u8c03\u5ea6\u4e0d\u88ab\u8ddf\u8e2a\u2014\u2014\u64a4\u9500\u4f7f\u7528\u6700\u8fd1\u53ef\u89c1\u5e27\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.stage" : {
+      "comment" : "帮助：台前调度限制说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stage Manager window positions are managed by the system and may not stick."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u53f0\u524d\u8c03\u5ea6\u7684\u7a97\u53e3\u4f4d\u7f6e\u7531\u7cfb\u7edf\u7ba1\u7406\uff0c\u53ef\u80fd\u4e0d\u751f\u6548\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.tcc" : {
+      "comment" : "帮助：TCC 授权说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs Accessibility permission (granted alongside \u246e Keyboard Manager if already approved)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u9700\u8981\u8f85\u52a9\u529f\u80fd\uff08Accessibility\uff09\u6743\u9650\uff08\u82e5\u5df2\u4e3a \u246e Keyboard Manager \u6388\u6743\u5219\u81ea\u52a8\u751f\u6548\uff09\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.help.title" : {
+      "comment" : "帮助折叠标题",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How snapping works & limitations"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u8d34\u9760\u539f\u7406\u4e0e\u9650\u5236"
+          }
+        }
+      }
+    },
+    "window-manager.no-target" : {
+      "comment" : "无目标空态",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No other app is focused yet \u2014 bring an app window to front, then Refresh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u8fd8\u6ca1\u6709\u5176\u5b83\u5e94\u7528\u83b7\u5f97\u7126\u70b9\u2014\u2014\u8bf7\u5148\u5207\u6362\u5230\u76ee\u6807\u5e94\u7528\uff0c\u518d\u70b9\u300c\u5237\u65b0\u300d\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.permission-restart-hint" : {
+      "comment" : "重启 HandyBar 生效提示",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grant access, then restart HandyBar for changes to take effect."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6388\u6743\u540e\u8bf7\u91cd\u542f HandyBar \u751f\u6548\u3002"
+          }
+        }
+      }
+    },
+    "window-manager.permission.title" : {
+      "comment" : "无权限标题行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accessibility access not granted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u672a\u6388\u4e88\u8f85\u52a9\u529f\u80fd\u6743\u9650"
+          }
+        }
+      }
+    },
+    "window-manager.refresh" : {
+      "comment" : "手动刷新按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5237\u65b0"
+          }
+        }
+      }
+    },
+    "window-manager.snap-status.diverged.format" : {
+      "comment" : "读回不符（应用夹取/拒绝）状态行——如实呈现，不冒充成功（D4 Review Focus 4 硬项）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snap not fully applied \u2014 window is at %@ (readback; app may have clamped or rejected)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u8d34\u9760\u672a\u5b8c\u5168\u751f\u6548\u2014\u2014\u7a97\u53e3\u5b9e\u9645\u4f4d\u4e8e %@\uff08\u8bfb\u56de\uff1b\u5e94\u7528\u53ef\u80fd\u5939\u53d6\u6216\u62d2\u7edd\uff09"
+          }
+        }
+      }
+    },
+    "window-manager.snap-status.format" : {
+      "comment" : "成功读回状态行",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapped to %@ (readback)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5df2\u8d34\u9760\u5230 %@\uff08\u8bfb\u56de\uff09"
+          }
+        }
+      }
+    },
+    "window-manager.snap.left" : {
+      "comment" : "贴左半按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u5de6\u534a"
+          }
+        }
+      }
+    },
+    "window-manager.snap.maximize" : {
+      "comment" : "最大化按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximize"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u6700\u5927\u5316"
+          }
+        }
+      }
+    },
+    "window-manager.snap.right" : {
+      "comment" : "贴右半按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u53f3\u534a"
+          }
+        }
+      }
+    },
+    "window-manager.target.format" : {
+      "comment" : "目标应用行（%1$@ = 应用名）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target: %1$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u76ee\u6807\uff1a%1$@"
+          }
+        }
+      }
+    },
+    "window-manager.undo" : {
+      "comment" : "撤销按钮",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u64a4\u9500"
+          }
+        }
+      }
+    },
+    "window-manager.untitled" : {
+      "comment" : "无标题窗口回退行名",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled window"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u65e0\u6807\u9898\u7a97\u53e3"
+          }
+        }
+      }
+    },
     "window.awake.title" : {
       "comment" : "Title of the standalone awake window.",
       "extractionState" : "manual",
@@ -3602,6 +4052,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片放大"
+          }
+        }
+      }
+    },
+    "window.window-manager.title" : {
+      "comment" : "⑯ 设置窗标题（窗口锚点区）",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Window Manager"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\u7a97\u53e3\u7ba1\u7406"
           }
         }
       }
