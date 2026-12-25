@@ -193,14 +193,14 @@ struct KeyboardManagerWindowView: View {
 }
 ```
 
-- [ ] **Step 1: `KeyboardManagerSession.swift`**——tap 引擎（设计 §4.2 钉死）：
+- [x] **Step 1: `KeyboardManagerSession.swift`**——tap 引擎（设计 §4.2 钉死）：
   - `CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue), callback:, userInfo:)`；userInfo = 无捕获状态盒 class（沿 `HotKeyRegistrar.HandlerBox` 先例，持 session weak + 不可变表快照引用）。
   - 回调（`@convention(c)` 静态函数）：`kCGEventTapDisabledByTimeout` / `kCGEventTapDisabledByUserInput` → `CGEventTapEnable(tap, true)` + 返回原事件（D3 硬性）；keyDown/keyUp → 查表命中 → `CGEventSetIntegerValueField(event, kCGKeyboardEventKeycode, Int64(target))` → `Unmanaged.passUnretained(event)`；未命中 → `Unmanaged.passUnretained(event)` 透传；**down/up 同一条 lookup 路径**（Review Focus 5——评审核对项）。热路径零 I/O 零锁（表 = 不可变快照，`setEnabled`/`addRule` 时重建 tap 或原子换快照——实现自选，评审核对）。
   - runloop：`CFMachPort` → `CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)` → `CGEvent.tapEnable(tap, true)`；停用 = `tapEnable(false)` + `CFRunLoopRemoveSource`（或保 source 只 disable——二选一钉死：disable-only，摘 source 留 teardown）。
   - 权限：`Timer.scheduledTimer` 1s 轮询 `AXIsProcessTrusted()` 镜像 `isTrusted`；由 false→true 且 `isEnabled` → 自动拉起 tap（D1 陈旧值缓解）。启动时若 `isEnabled` 持久为 true → 尝试拉起（权限未给 → tapCreate nil → `lastTapError` 诚实记录，不 alert 自动弹）。
   - `showPermissionAlert()`：`NSApp.activate(ignoringOtherApps: true)` 先行 → `AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt: true])`（request 系登记，ColorPicker G3 先例）→ NSAlert（「去授权」→ `NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)`；文案含「授权后需重启 HandyBar」如实句）。
   - 持久化：`RemapStore`（T1）持有；`addRule/removeRule/setEnabled` 即 save。
-- [ ] **Step 2: `KeyboardManagerWindowView.swift`**——Hosts 模式（视图零业务逻辑）：
+- [x] **Step 2: `KeyboardManagerWindowView.swift`**——Hosts 模式（视图零业务逻辑）：
   - 映射列表：`List(session.table.rules)` 行 = `KeyName.name(for: source) ?? "KeyCode \(source)"` → `→` → 目标名 + 删除钮（`session.removeRule`）。
   - 添加区：源键「录制」按钮 → 录制态（`NSEvent.addLocalMonitorForEvents(matching: .keyDown)` 捕获下一键 keyCode，取消按钮退出；显示 KeyName 或 KeyCode 兜底）；目标键同法；「添加」钮 → `session.addRule`（预校验：两端已录 + 非自映射 + 表内无重复源——不合格钮禁用）。
   - 启用 toggle：`Toggle(isOn: Binding(get: { session.isEnabled }, set: { session.setEnabled($0) }))`。
@@ -208,9 +208,9 @@ struct KeyboardManagerWindowView: View {
   - 保留键警告行：`session.table.conflictsWithReservedKeys()` 非空 → 警告文案列出KeyCode（D6，不阻塞）。
   - 空态文案 + 已知限制帮助区（设计 §9 四条：secure input / IME / 修饰键不可 remap / 路径档 TCC）。
   - 字符串全部 `LocalizedStringKey`（键名 T3 落 xcstrings；本任务先用键名，localization 门 T3 收口——**或**本任务即加键使门绿，implementer 沿 T2-launcher 先例：xcstrings 随首个使用它的任务走。裁决：**随本任务加键**，避免 T3 积压；键清单见 Task 3 xcstrings 块，提前插入）。
-- [ ] **Step 3: `xcodegen generate` + build 门**——`xcodebuild … build CODE_SIGNING_ALLOWED=NO` 零新 warning；localization 门（若 Step 2 加了键：`python3 scripts/check_localization.py …` 绿）。
-- [ ] **Step 4: Kit 全量**（后台无上限）——预期 0 failures（本任务不触 Kit；跑门惯例）。
-- [ ] **Step 5: Commit**
+- [x] **Step 3: `xcodegen generate` + build 门**——`xcodebuild … build CODE_SIGNING_ALLOWED=NO` 零新 warning；localization 门（若 Step 2 加了键：`python3 scripts/check_localization.py …` 绿）。
+- [x] **Step 4: Kit 全量**（后台无上限）——预期 0 failures（本任务不触 Kit；跑门惯例）。
+- [x] **Step 5: Commit**
 
 ```bash
 git add Sources/HandyBar/KeyboardManager Sources/HandyBar/Resources/Localizable.xcstrings
