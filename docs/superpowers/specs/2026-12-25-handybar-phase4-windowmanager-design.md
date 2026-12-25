@@ -5,8 +5,12 @@
 > `.superpowers/sdd/2026-12-25-handybar-phase4-windowmanager/evaluation-report.md`
 > （verdict **FEASIBLE — v1 scoped**；AX 几何写本机探针 err=0 读回验证；Rectangle
 > 十年纯公开 AX 生产路线；私有 API 扫描全 drop）。
-> 状态：**批量豁免制 → 设计裁决落盘**（owner 2026-12-23「都做了吧，中间别停了」）
-> ——设计批准 HARD GATE 豁免，本文裁决全部留档 §2，owner 终验收可否决。
+> 状态：**实施完成，终审 Ready to merge: Yes**（2026-12-25，`f740672..d9189ed`
+> 9 commits；零 C/I；两轮 fixup 消解两个坐标 Critical——单屏 y-flip + 主屏锚点，
+> 均评审揪出：写读回同错约定无法自我捕获）。Minor park：M1 注释修正已随收官
+> commit 落地；M2 flake 证据格式无动作；M3 冻结列表索引漂移（设计固有，§6-8
+> 已档，fast-follow `_AXUIElementGetWindow` 候选）owner 可否决。批量豁免制裁决
+> 全部留档 §2，owner 终验收可否决。
 
 ## 1. 意图与为什么
 

@@ -20,7 +20,9 @@ public struct SnapFrame: Equatable, Codable, Sendable {
     public var minX: CGFloat { x }
     /// 右边界（= x + width）。
     public var maxX: CGFloat { x + width }
-    /// 上边界（= y；AppKit visibleFrame 语义同构）。
+    /// 上边界（= y）。坐标约定：AX 全局 top-left y-down（y 最小 = 最上）；
+    /// 注意 AppKit visibleFrame 是 y-up（其 minY = 最下）——**不同构**，映射须
+    /// y-flip（WindowManagerSession.screenContaining，终审 Minor-1 修正）。
     public var minY: CGFloat { y }
     /// 下边界（= y + height）。
     public var maxY: CGFloat { y + height }

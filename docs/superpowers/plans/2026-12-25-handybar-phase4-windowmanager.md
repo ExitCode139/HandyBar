@@ -147,9 +147,9 @@ public final class SnapHistory {
 
 > **设计 §3 字段表增补留档**：`index` + `degraded` 两字段为 plan 增补——`WindowIdentityKey` 需要 index（设计 §3 自相矛盾处：key 四元组含 index 而 snapshot 字段表未列）；D7「读超时行标灰」需要 degraded 标志。两者皆纯数据，不破 D11 纯度。评审项。
 
-- [ ] **Step 0: xcodegen 预备**——`xcodegen generate`（新目录 `Sources/HandyBarKit/WindowManager/` 入工程 glob；确认基线可构建可选——Step 5 三门覆盖）。
+- [x] **Step 0: xcodegen 预备**——`xcodegen generate`（新目录 `Sources/HandyBarKit/WindowManager/` 入工程 glob；确认基线可构建可选——Step 5 三门覆盖）。
 
-- [ ] **Step 1: RED——写 `WindowManagerSnapTests.swift`（16 测，全部精确断言）**
+- [x] **Step 1: RED——写 `WindowManagerSnapTests.swift`（16 测，全部精确断言）**
 
 测试清单（类名 `WindowManagerSnapTests`；屏样本钉值 `screen0 = SnapFrame(x: 0, y: 25, width: 1440, height: 875)`，maxX = 1440 / maxY = 900）：
 
@@ -170,12 +170,12 @@ public final class SnapHistory {
 15. `test_snap_frame_target_codable_round_trip`：SnapFrame JSON encode→decode Equatable 原值（Codable 合成）；`SnapTarget(rawValue:)` 三 case rawValue == `"leftHalf"`/`"rightHalf"`/`"maximize"` 且 Codable 往返。
 16. `test_window_snapshot_identity_and_derived`：两 snapshot 仅 index 不同 → `id` 不同（List 行稳定）；派生值钉死：`SnapFrame(x: 10, y: 20, width: 100, height: 50)` → minX 10 / maxX 110 / minY 20 / maxY 70 / midX 60 / midY 45；`degraded` init 缺省 false。
 
-- [ ] **Step 2: 跑测试确认 RED**
+- [x] **Step 2: 跑测试确认 RED**
 
 Run: `xcodebuild test -project HandyBar.xcodeproj -scheme HandyBar -only-testing:HandyBarKitTests/WindowManagerSnapTests CODE_SIGNING_ALLOWED=NO 2>&1 | tail -20`
 Expected: 编译失败（类型未定义 = RED 成立）。
 
-- [ ] **Step 3: GREEN——实现 6 个 Kit 文件**（签名见 Interfaces 块；实现要点）
+- [x] **Step 3: GREEN——实现 6 个 Kit 文件**（签名见 Interfaces 块；实现要点）
   - `SnapFrame`：纯值类型 + computed 派生（minX = x 等）；`import Foundation` only。**CGFloat 可用性验证 = 本步编译门**（Apple 平台 Foundation 再导出 CGFloat——⑮ T2「AppKit 传递 Foundation 符号」同源机制；若编译失败按设计 D11 降级 `Double` 并留档评审项）。
   - `SnapGeometry.targetFrame`：`let s = screenVisibleFrame; let half = s.width / 2`；left = `(s.minX, s.minY, half, s.height)`；right = `(s.maxX − half, s.minY, half, s.height)`；maximize = s。windowFrame 参数不消费（下划线或注释钉死）。
   - `screenContaining`：`screenVisibles.first(where: { $0.minX <= f.minX && f.minX < $0.maxX && $0.minY <= f.minY && f.minY < $0.maxY })`（half-open，Review Focus 2）。
@@ -185,18 +185,18 @@ Expected: 编译失败（类型未定义 = RED 成立）。
   - `SnapHistory`：内部 `[WindowIdentityKey: SnapFrame]` 字典；`final class`（无锁——@MainActor session 单线程消费，T2 保证）。
   - 全部文件头注释中文，锚点引用设计 §3 / D 裁决编号。
 
-- [ ] **Step 4: 跑测试确认 GREEN（快循环）**
+- [x] **Step 4: 跑测试确认 GREEN（快循环）**
 
 Run: 同 Step 2 命令。Expected: **16 测全 PASS**。
 
-- [ ] **Step 5: 三门全量**（日志重定向 `.superpowers/sdd/2026-12-25-handybar-phase4-windowmanager/`）
+- [x] **Step 5: 三门全量**（日志重定向 `.superpowers/sdd/2026-12-25-handybar-phase4-windowmanager/`）
   - build：`xcodebuild build -project HandyBar.xcodeproj -scheme HandyBar -configuration Debug CODE_SIGNING_ALLOWED=NO 2>&1 | tee gate-t1-build.log | tail -3` → BUILD SUCCEEDED 零新 warning（Kit 新文件为 public API，无 dead-code warning 预期；若有按 warning 处理）。
   - localization：`python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings` → **OK: 213 key(s)** exit 0（本任务不触 xcstrings）。
   - Kit 全量（后台无上限）：`xcodebuild test -project HandyBar.xcodeproj -scheme HandyBar -only-testing:HandyBarKitTests CODE_SIGNING_ALLOWED=NO 2>&1 | tee gate-t1-kit.log | grep -E "Executed|failed" | tail -3` → 预期 **338 executed, 1 skipped, 0 failures**（322 基线 + 16 新测；CoreMLPerfTests flake → quiet-window 重跑判非回归）。
 
-- [ ] **Step 6: SDD 任务评审**——fresh subagent（远程 strata256/strata128，diff = 本任务 commit）。核对清单：D11 纯度（6 文件全 `import Foundation` only）/ CGFloat vs Double 裁决留档 / half-open 边界语义 / 测试断言与计划钉值一致 / `index`+`degraded` 增补留档可接受。零 Critical/Important 或修复重评。
+- [x] **Step 6: SDD 任务评审**——fresh subagent（远程 strata256/strata128，diff = 本任务 commit）。核对清单：D11 纯度（6 文件全 `import Foundation` only）/ CGFloat vs Double 裁决留档 / half-open 边界语义 / 测试断言与计划钉值一致 / `index`+`degraded` 增补留档可接受。零 Critical/Important 或修复重评。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add Sources/HandyBarKit/WindowManager Tests/HandyBarKitTests/WindowManagerSnapTests.swift
@@ -240,7 +240,7 @@ struct WindowManagerWindowView: View {
 }
 ```
 
-- [ ] **Step 1: `WindowManagerSession.swift`**——实现要点（设计 §4 钉死）：
+- [x] **Step 1: `WindowManagerSession.swift`**——实现要点（设计 §4 钉死）：
   - **D2 lastExternalApp 跟踪**：init 种子 = `NSWorkspace.shared.frontmostApplication`（`processIdentifier != getpid()` → 采纳 `(pid, localizedName ?? "")`；否则 nil——首开空态由用户切 app 或重启补）；`NSWorkspace.shared.notificationCenter` 加 `didActivateApplicationNotification` 观察者（`userInfo[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication`；**排除自身 pid**——R6/Review Focus 7 硬性）；target 变化 → `targetApp` 更新 + `windows = []` + `snapStatus = [:]`（列表属旧目标不残留——D2「切 app 后下次打开自然用新目标」）。
   - **刷新语义（D2 钉死）**：列表 = **打开时快照**（视图 `.onAppear { if session.windows.isEmpty { session.refresh() } }`）；此后**不自动刷新**（避免列表在用户眼前跳变）；手动「刷新」钮 = `refresh()`。
   - **AX 枚举（R4 fallback）**：`AXUIElementCreateApplication(target.pid)` → `AXUIElementSetMessagingTimeout(el, 1.5)`（D7）→ copy `kAXWindowsAttribute` → 逐窗读 `kAXTitleAttribute`（缺失 → ""）/`kAXSubroleAttribute`（缺失 → nil）/`kAXPositionAttribute`（先 `AXValueGetType == .cgPoint` 再 unwrap——Rectangle 安全模式）/`kAXSizeAttribute`（.cgSize）→ `isStandardWindow` 过滤 → `WindowSnapshot(pid, appName, title, subrole, frame, index: enumerated offset, degraded: 几何读失败 true)`。**绝不读 `kAXFocusedWindow`**（R4 -25212 实证——Review Focus 8；「哪个窗被贴」由用户点行内按钮显式指定，无默认目标）。app 级失败（-25211 无权限 / -25204 超时 / copy 失败）→ `lastError` 诚实（AXError 码 + 语境 verbatim）+ `windows = []`；单窗几何读失败 → degraded 行保留（UI 标灰）。
@@ -252,7 +252,7 @@ struct WindowManagerWindowView: View {
   - Logger：subsystem `com.exitcode139.handybar`，category `WindowManager`。
   - import：AppKit / ApplicationServices / HandyBarKit（⑮ 同形态）。
 
-- [ ] **Step 2: `WindowManagerWindowView.swift`**——Hosts 模式（`HostsWindowView.swift` 先例；视图零业务逻辑）：
+- [x] **Step 2: `WindowManagerWindowView.swift`**——Hosts 模式（`HostsWindowView.swift` 先例；视图零业务逻辑）：
   - 目标行：`targetApp` 名（`window-manager.target.format`）+「刷新」钮 → `session.refresh()`；`targetApp == nil` → `window-manager.no-target` 空态。
   - 窗口列表 `List(session.windows)`：行 = 标题（空 → `window-manager.untitled` + `" #\(index)"` 兜底）+ `window-manager.frame.format` frame 摘要（`String(format: "%.0f…")` 数值 locale-neutral）+ 按钮组【左半】【右半】【最大化】【撤销】→ `session.snap(window:target:)` / `session.undo(window:)`；`degraded` → 整行 `.disabled(true)` + `.foregroundStyle(.secondary)`（D7 标灰）；撤销钮仅 `session.hasHistory(for:)` 时启用。
   - 行下 `snapStatus[window.identityKey]` verbatim 状态行（caption 次要色——D4 如实呈现）。
@@ -261,7 +261,7 @@ struct WindowManagerWindowView: View {
   - 帮助区：`DisclosureGroup`「已知限制」+ §6 八条（`window-manager.help.*` 键，LocalizedStringKey）。
   - 全部字符串 `LocalizedStringKey`；**键随本任务加**（⑮ T2 先例：避免 T3 积压）。
 
-- [ ] **Step 3: xcstrings 新增 25 键**（213 → 预期 **238**，以门输出为准；字母序锚点插入，en + zh-Hans 双份，`extractionState: "manual"`，纯增零漂移）：
+- [x] **Step 3: xcstrings 新增 25 键**（213 → 预期 **238**，以门输出为准；字母序锚点插入，en + zh-Hans 双份，`extractionState: "manual"`，纯增零漂移）：
 
 | key | en | zh-Hans |
 |---|---|---|
@@ -293,15 +293,15 @@ struct WindowManagerWindowView: View {
 
 （implementer 可按视图实际所需微调 ±2 键，门 = en+zh 双份配对 + 字母序 + 纯增；`snap-status.format` 由 session 侧 `String(format:)` 消费——app 层可 NSLocalizedString，设计 §4 状态行语义。）
 
-- [ ] **Step 4: `xcodegen generate` + build 门**——`xcodebuild build -project HandyBar.xcodeproj -scheme HandyBar -configuration Debug CODE_SIGNING_ALLOWED=NO 2>&1 | tee gate-t2-build.log | tail -3` → BUILD SUCCEEDED **零新 warning**（appintents 既有噪音口径沿 ⑮）。
+- [x] **Step 4: `xcodegen generate` + build 门**——`xcodebuild build -project HandyBar.xcodeproj -scheme HandyBar -configuration Debug CODE_SIGNING_ALLOWED=NO 2>&1 | tee gate-t2-build.log | tail -3` → BUILD SUCCEEDED **零新 warning**（appintents 既有噪音口径沿 ⑮）。
 
-- [ ] **Step 5: localization 门**——`python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings` → **OK: ~238 key(s)** exit 0（键数如实报，以门输出为准）。
+- [x] **Step 5: localization 门**——`python3 scripts/check_localization.py Sources/HandyBar/Resources/Localizable.xcstrings` → **OK: ~238 key(s)** exit 0（键数如实报，以门输出为准）。
 
-- [ ] **Step 6: Kit 全量**（后台无上限，`tee gate-t2-kit.log`）——预期 **338-1S-0F 不变**（本任务不触 Kit；跑门惯例）。
+- [x] **Step 6: Kit 全量**（后台无上限，`tee gate-t2-kit.log`）——预期 **338-1S-0F 不变**（本任务不触 Kit；跑门惯例）。
 
-- [ ] **Step 7: SDD 任务评审**——fresh subagent（diff = 本任务 commit）。**硬性核对项**（Review Focus 4–10）：D2 快照语义（列表冻结于打开 / 刷新 = 手动 / 切 app 清列表 / 观察者排除自身 pid）/ D4 绝不假报成功（读回什么报什么）/ D5 重试恰 1 次 / D9 ⑮ 组件逐字同构（alert :123-144 + 轮询 :252-268，不自动弹）/ R4 全文件 grep `kAXFocusedWindow` 零引用 / D7 超时 1.5s + degraded 禁用链 / undo forget 无条件。零 Critical/Important 或修复重评。
+- [x] **Step 7: SDD 任务评审**——fresh subagent（diff = 本任务 commit）。**硬性核对项**（Review Focus 4–10）：D2 快照语义（列表冻结于打开 / 刷新 = 手动 / 切 app 清列表 / 观察者排除自身 pid）/ D4 绝不假报成功（读回什么报什么）/ D5 重试恰 1 次 / D9 ⑮ 组件逐字同构（alert :123-144 + 轮询 :252-268，不自动弹）/ R4 全文件 grep `kAXFocusedWindow` 零引用 / D7 超时 1.5s + degraded 禁用链 / undo forget 无条件。零 Critical/Important 或修复重评。
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add Sources/HandyBar/WindowManager Sources/HandyBar/Resources/Localizable.xcstrings
@@ -323,7 +323,7 @@ git commit -m "feat(app): ⑯ Window Manager session + 设置窗——lastExtern
 - Consumes: T2 `WindowManagerSession`（无参 init——沿 `MouseUtilsSession()`/`KeyboardManagerSession()` 形态）+ `WindowManagerWindowView`。
 - Produces: 无后续（批次收官模块）。
 
-- [ ] **Step 0: 图标探针（⑮ T3 同法，NSImage 存在性验证）**——设计 §5 钉 `macwindow`：
+- [x] **Step 0: 图标探针（⑮ T3 同法，NSImage 存在性验证）**——设计 §5 钉 `macwindow`：
 
 ```bash
 cat > /tmp/hb16-icon-probe.swift <<'EOF'
@@ -336,7 +336,7 @@ swift /tmp/hb16-icon-probe.swift
 
 Expected: `macwindow: OK`。**MISSING → fallback `rectangle.split.2x1`**（评估报告 §6 备选）同法复探后再入册；探针输出留档任务报告。
 
-- [ ] **Step 1: Registry TDD RED**——`ModuleRegistryTests.swift` 加（沿 `test_keyboard_manager_is_available_phase3` 形态）：
+- [x] **Step 1: Registry TDD RED**——`ModuleRegistryTests.swift` 加（沿 `test_keyboard_manager_is_available_phase3` 形态）：
 
 ```swift
     func test_window_manager_is_available_phase4() {
@@ -348,7 +348,7 @@ Expected: `macwindow: OK`。**MISSING → fallback `rectangle.split.2x1`**（评
 Run: `xcodebuild test -project HandyBar.xcodeproj -scheme HandyBar -only-testing:HandyBarKitTests/ModuleRegistryTests CODE_SIGNING_ALLOWED=NO 2>&1 | tail -10`
 Expected: 新测 FAIL（`module(id:)` == nil——RED 成立）。
 
-- [ ] **Step 2: Registry GREEN——`BuiltInModules.swift`**（Interfaces 钉死）：
+- [x] **Step 2: Registry GREEN——`BuiltInModules.swift`**（Interfaces 钉死）：
 
 ```swift
 struct WindowManagerModule: ToolModule {
@@ -362,9 +362,9 @@ struct WindowManagerModule: ToolModule {
 
 `all` 数组 +1（`KeyboardManagerModule()` 后）+ 头注释更新：「`window-manager` joins the roster (phase 4, second `.system` module) — (**13 modules**, all available)」。**不变量注释翻转**：`test_no_planned_modules_remain` 注释 12→13（「Phase 4 ⑯ window-manager 入册——13 模块，不变量仍全 available」）。Run 同类 → 15/15 PASS（GREEN）。
 
-- [ ] **Step 3: 面板两处 + 注释**——`moduleIcons["window-manager"] = "macwindow"`（Step 0 探针 OK 前提）；`moduleWindowRouting["window-manager"] = "window-manager"`（标准路由——有 Window scene，**不是** launcher onTap 特例）；fallback 注释更新为「(all Phase 0-4 shipped modules are mapped — ⑯ window-manager joined 2026-12-25)」。
+- [x] **Step 3: 面板两处 + 注释**——`moduleIcons["window-manager"] = "macwindow"`（Step 0 探针 OK 前提）；`moduleWindowRouting["window-manager"] = "window-manager"`（标准路由——有 Window scene，**不是** launcher onTap 特例）；fallback 注释更新为「(all Phase 0-4 shipped modules are mapped — ⑯ window-manager joined 2026-12-25)」。
 
-- [ ] **Step 4: HandyBarApp 四处**——① `@StateObject private var windowManager = WindowManagerSession()`（:48 keyboardManager 后）；② Window scene（keyboard-manager scene :222-227 后，沿形态）：
+- [x] **Step 4: HandyBarApp 四处**——① `@StateObject private var windowManager = WindowManagerSession()`（:48 keyboardManager 后）；② Window scene（keyboard-manager scene :222-227 后，沿形态）：
 
 ```swift
         // The standalone Window Manager window（Phase 4 ⑯）：目标 app 窗口列表
@@ -388,21 +388,21 @@ struct WindowManagerModule: ToolModule {
 
 ④ :256-267 钩子文档注释追加 `HANDBAR_OPEN_WINDOW_MANAGER=1` for the Window Manager window 一句。⑤ 面板 content 链**不注入** windowManager（路由走 `ModuleWindow.open(id:via:)` 即够——⑮ T3 Step 2④ 同裁决；scene 内注入已覆盖）。
 
-- [ ] **Step 5: 三门全量**（日志 `gate-t3-*.log`）
+- [x] **Step 5: 三门全量**（日志 `gate-t3-*.log`）
   - build：零新 warning（**xcodegen 不需要**——无新文件；BuiltInModules/Panel/App 皆既有文件）。
   - localization：**OK: ~238 不变**（零新增验证）。
   - Kit 全量（后台）：预期 **339 executed, 1 skipped, 0 failures**（338 + 1 registry 测）。
 
-- [ ] **Step 6: SDD 任务评审**——fresh subagent（diff = 本任务 commit）。核对清单：D10 `.system` + roadmapPhase 4 / 图标探针输出留档 / routing 标准形态（非 launcher 特例）/ 钩子块 + 文档注释齐 / 不变量注释 12→13 / xcstrings 零漂移。零 Critical/Important 或修复重评。
+- [x] **Step 6: SDD 任务评审**——fresh subagent（diff = 本任务 commit）。核对清单：D10 `.system` + roadmapPhase 4 / 图标探针输出留档 / routing 标准形态（非 launcher 特例）/ 钩子块 + 文档注释齐 / 不变量注释 12→13 / xcstrings 零漂移。零 Critical/Important 或修复重评。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add Sources/HandyBarKit/Modules/BuiltInModules.swift Tests/HandyBarKitTests/ModuleRegistryTests.swift Sources/HandyBar/App/HandyBarPanelView.swift Sources/HandyBar/App/HandyBarApp.swift
 git commit -m "feat: ⑯ Window Manager 接线收口——面板图标/路由 + Window scene + 启动钩子（13 模块）"
 ```
 
-- [ ] **Step 8: 收官序列（controller）**——fresh-subagent 全分支终审（diff `f740672..HEAD`）→ 收口文档（设计状态行「实施完成」+ plan 复选框翻转 + `.planning/progress.md`）→ **ff 合并 main**（`f740672..HEAD`）→ **及时 push origin/main**（R1 覆盖条款：门全绿即推，不等 GUI 验收）→ 删分支 → **批次总收官报告呈 owner**（含设计 §7 十二项 GUI 验收清单 = owner 停止点，R4 合并制：owner 否决某模块 → revert 对应合并，本地已 push 则走 revert commit）。
+- [x] **Step 8: 收官序列（controller）**——fresh-subagent 全分支终审（diff `f740672..HEAD`）→ 收口文档（设计状态行「实施完成」+ plan 复选框翻转 + `.planning/progress.md`）→ **ff 合并 main**（`f740672..HEAD`）→ **及时 push origin/main**（R1 覆盖条款：门全绿即推，不等 GUI 验收）→ 删分支 → **批次总收官报告呈 owner**（含设计 §7 十二项 GUI 验收清单 = owner 停止点，R4 合并制：owner 否决某模块 → revert 对应合并，本地已 push 则走 revert commit）。
 
 ---
 
