@@ -24,10 +24,11 @@ import os
 ///   未命中 → passUnretained 透传。down/up 同表同改——否则目标 app 卡键。
 /// - 热路径零 I/O 零锁：表 = 不可变快照线性查找（N 小）；规则变更 = 重建 tap（冷
 ///   路径），盒 table 恒 `let`（快照保证最强形态）。
-/// - 生命周期：停用 = disable-only 钉（仅 `tapEnable(false)`，runloop source/盒保留
-///   留 teardown）；重新启用 = 直接 re-enable 既有 tap（不重建）。session = app
-///   生命周期持有者（@StateObject，T3 接线），无 deinit teardown——进程终止 OS 回收
-///   tap/盒（沿 HotKeyRegistrar「app 终止无需注销」同理）。
+/// - 生命周期：停用 = disable-only 钉（仅 `tapEnable(false)` + 清 box.tap，runloop
+///   source/盒保留留 teardown）；重新启用 = startTap 先校验盒快照 == 当前表——一致
+///   则恢复 box.tap 直接 re-enable，不一致（禁用期间规则变更）则全拆重建。session =
+///   app 生命周期持有者（@StateObject，T3 接线），无 deinit teardown——进程终止 OS
+///   回收 tap/盒（沿 HotKeyRegistrar「app 终止无需注销」同理）。
 ///
 /// ## 权限（D1：只请求 Accessibility 一个权限面）
 /// 1s Timer 轮询 `AXIsProcessTrusted` 镜像 isTrusted（AwakeController 先例：
@@ -144,15 +145,27 @@ final class KeyboardManagerSession: NSObject, ObservableObject {
 
     // MARK: - Tap 引擎（私有）
 
-    /// 拉起 tap（幂等）。既有 tap（disable-only 停用保留）→ 直接 re-enable 不重建；
-    /// 无 tap → 创建（状态盒 passRetained，HandlerBox 先例）。失败（权限未给等）→
-    /// lastTapError 诚实记录 + logger.error，不 crash 不 alert。
+    /// 拉起 tap（幂等）。既有 tap（disable-only 停用保留）→ **先校验快照**（T2 评审
+    /// Critical 修复：禁用期间规则可变更而 refreshTapIfEnabled 已早退，保留 tap 携
+    /// 旧表）：盒快照 == 当前表 → 恢复 box.tap + 直接 re-enable；不一致 → 全拆以新
+    /// 快照重建。无 tap → 创建（状态盒 passRetained，HandlerBox 先例）。失败（权限
+    /// 未给等）→ lastTapError 诚实记录 + logger.error，不 crash 不 alert。
     private func startTap() {
         if let tap {
-            CGEvent.tapEnable(tap: tap, enable: true)
-            lastTapError = nil
-            tapRunning = true
-            return
+            if let boxUserData {
+                let box = Unmanaged<TapBox>.fromOpaque(boxUserData).takeUnretainedValue()
+                if box.table == table {
+                    // 快路径：快照一致 → 先恢复 box.tap（D3 逃生门只在用户确实要
+                    // 重映射在跑时可触发；stopTap 清空语义见下），再 enable。
+                    box.tap = tap
+                    CGEvent.tapEnable(tap: tap, enable: true)
+                    lastTapError = nil
+                    tapRunning = true
+                    return
+                }
+            }
+            // 快照不一致（禁用期间规则变更）或盒异常缺失 → 全拆以当前表重建。
+            teardownTap()
         }
         // 状态盒：不可变表快照（carry-forward (a)——绝不持 session/RemapStore）。
         let box = TapBox(table: table)
@@ -187,23 +200,38 @@ final class KeyboardManagerSession: NSObject, ObservableObject {
 
     /// 摘除（disable-only 钉，plan Step 1）：仅 `tapEnable(false)`——runloop source/盒
     /// 保留（摘 source 留 teardown；重新启用走 startTap re-enable 路径）。
+    /// **清 box.tap**（T2 评审 Minor 修复）：停用后到达的陈旧
+    /// tapDisabledByTimeout/UserInput 通知（如被模态框延迟）找不到 box.tap，无法误
+    /// 重启用刻意停用的 tap——D3 逃生门只在用户确实要重映射在跑时可触发。
     private func stopTap() {
         guard let tap else { return }
+        if let boxUserData {
+            Unmanaged<TapBox>.fromOpaque(boxUserData).takeUnretainedValue().tap = nil
+        }
         CGEvent.tapEnable(tap: tap, enable: false)
         tapRunning = false
     }
 
     /// 规则变更后刷新 tap（零锁策略，plan Step 1「重建 tap 或原子换快照」二选一——
     /// 取**重建**：盒 table 恒 `let`，不可变快照最强保证；规则变更为冷路径用户操作）。
-    /// 仅 enabled 时动作；既有 tap 全拆（disable → 摘 source → release 盒——顺序保证
-    /// 无回调引用已释放盒）后以新快照重建。
+    /// 仅 enabled 时动作；既有 tap 全拆后以新快照重建（顺序见 teardownTap）。
     private func refreshTapIfEnabled() {
         guard isEnabled else { return }
-        guard let currentTap = tap else {
+        guard tap != nil else {
             startTap()   // 先前未拉起/失败 → 以新快照再试
             return
         }
-        CGEvent.tapEnable(tap: currentTap, enable: false)
+        teardownTap()
+        startTap()
+    }
+
+    /// 全拆 tap（T2 评审提取——refreshTapIfEnabled / startTap 快照不一致共用，避免
+    /// 重复）。顺序保证无回调引用已释放盒：disable → 摘 source → release 盒 →
+    /// 置 nil 三指针。
+    private func teardownTap() {
+        if let tap {
+            CGEvent.tapEnable(tap: tap, enable: false)
+        }
         if let runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         }
@@ -214,7 +242,6 @@ final class KeyboardManagerSession: NSObject, ObservableObject {
         self.runLoopSource = nil
         self.boxUserData = nil
         tapRunning = false
-        startTap()
     }
 
     // MARK: - 权限轮询（D1）
@@ -253,6 +280,7 @@ final class KeyboardManagerSession: NSObject, ObservableObject {
         let box = Unmanaged<TapBox>.fromOpaque(userInfo).takeUnretainedValue()
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            // box.tap == nil = 刻意停用（stopTap 已清，T2 评审 Minor）→ 不重启用，仅透传。
             if let tap = box.tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return Unmanaged.passUnretained(event)
         case .keyDown, .keyUp:
@@ -270,7 +298,8 @@ final class KeyboardManagerSession: NSObject, ObservableObject {
     /// 经指针取回；passRetained 持有至进程终止——session 无 teardown，OS 回收）。
     /// 持**不可变 RemapTable 快照**（Sendable——carry-forward (a)：绝不持主 actor
     /// 隔离的 RemapStore/session）+ tap 引用（D3 re-enable 用；enable 前唯一一次
-    /// 写入，回调只在 enable 后投递——无竞态）。
+    /// 写入、stopTap 即清——陈旧 disable 通知无法误拉起；回调只在 enable 后投递——
+    /// 无竞态）。
     private final class TapBox {
         let table: RemapTable
         var tap: CFMachPort?
