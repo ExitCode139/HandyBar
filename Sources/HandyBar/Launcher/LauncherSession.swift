@@ -22,6 +22,9 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
 
     private var apps: [LauncherApp] = []
     private var panel: LauncherPanelWindow?
+    /// 最近一次 show() 的时刻（systemUptime）——`windowDidResignKey` 据此判定
+    /// 「刚 show 即失 key」的 MenuBarExtra 抢焦点竞态（见 windowDidResignKey grace）。
+    private var lastShowUptime: CFTimeInterval?
     /// show() 时刻锁定的 visibleFrame（终审 M1 修正）：查询变化的高度重算复用
     /// 此值、不再按当前鼠标重派屏幕——防打字中移动光标致面板跨屏瞬移。
     private var targetVisibleFrame: NSRect?
@@ -45,6 +48,7 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
 
     func show() {
         guard !isVisible else { return }
+        lastShowUptime = ProcessInfo.processInfo.systemUptime
         // 索引每次显示重建（设计 §5/L4 钉死——无过期状态；实测超标再改缓存）。
         apps = LauncherAppIndex.scan()
         let panel = ensurePanel()
@@ -122,7 +126,11 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
             contentRect: NSRect(x: 0, y: 0, width: 620, height: 120),
             styleMask: [.titled, .fullSizeContentView],
             backing: .buffered, defer: false)
-        panel.level = .floating
+        // 级别 .popUpMenu(101)（bug ① 修复，2026-12-26）：MenuBarExtra 面板为
+        // level 101；launcher 原 .floating(3) 在其开着时被窗口服务器压制——无法
+        // 激活/合成（owner「快速启动点击无效」根因）。提到同级且后 order，窗口
+        // 服务器视其为活动 popup，不再压制（Run B1/B2 实证合成 + 稳定存活）。
+        panel.level = .popUpMenu
         panel.isMovableByWindowBackground = true
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -155,5 +163,15 @@ final class LauncherSession: NSObject, ObservableObject, NSWindowDelegate {
     // MARK: - NSWindowDelegate
 
     /// 点面板外（失 key）→ 收起（设计 §5 三退场路径之一）。
-    func windowDidResignKey(_ notification: Notification) { hide() }
+    func windowDidResignKey(_ notification: Notification) {
+        // bug ① 修复（2026-12-26）：MenuBarExtra 面板（level 101）开着时，launcher
+        // 面板 makeKeyAndOrderFront 后 ~20ms 即被其抢回 key → 误触 resignKey→hide
+        // → 面板在合成完成前 orderOut，owner 看到「点击无效」（Run B1 实证 show→
+        // resignKey 仅 21ms）。show 后 300ms grace 窗口内忽略 resignKey——面板保持
+        // 可见（已 orderFrontRegardless 置顶）；grace 后正常点外/⌥⇧L/ESC 退场不变。
+        if let t = lastShowUptime, ProcessInfo.processInfo.systemUptime - t < 0.3 {
+            return
+        }
+        hide()
+    }
 }
